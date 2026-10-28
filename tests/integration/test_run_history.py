@@ -147,8 +147,9 @@ class TestEditCapture:
     def test_sample_add_records_added_entry(self, logged_in_client, fresh_app):
         _app, ctx, _db = fresh_app
         run_id = _create_run(logged_in_client)
-        logged_in_client.post(f"/runs/{run_id}/samples",
-                              data={"sample_id": "S1"}, headers=_origin())
+        added = logged_in_client.post(f"/runs/{run_id}/samples/bulk",
+                                      data={"paste_data": "S1", "lanes": "1"}, headers=_origin())
+        assert added.status_code == 200, added.text[:300]
         entries = ctx.run_history_repo.list_by_run(run_id, limit=50)
         sample_adds = [e for e in entries
                        for sc in e.sample_changes if sc["kind"] == "added"]
@@ -516,7 +517,7 @@ class TestHistoryFailureNonFatal:
         monkeypatch.setattr(deps, "audit",
                             lambda event, **kw: captured.append({"event": event, **kw}))
         r = logged_in_client.post(
-            f"/runs/{run_id}/samples", data={"sample_id": "S1"}, headers=_origin(),
+            f"/runs/{run_id}/samples/bulk", data={"paste_data": "S1", "lanes": "1"}, headers=_origin(),
         )
         assert r.status_code == 200
         # The edit persisted despite the history failure.

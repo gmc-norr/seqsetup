@@ -3,7 +3,6 @@
 
    Inputs:
      run:                SequencingRun
-     show_drop_zones:    bool
      num_lanes:          int (default 1)
      show_bulk_actions:  bool (default True)
      context:            str (default "")
@@ -29,16 +28,14 @@
                 <th>Sample ID</th>
                 <th>Test ID</th>
                 <th>Worksheet</th>
-                {% if show_drop_zones %}
-                    <th>Index Kit</th>
-                    <th>Index (i7)</th>
-                    <th>Index (i5)</th>
-                    {% if show_bulk_actions %}
-                    <th>Lanes</th>
-                    <th>Override Cycles</th>
-                    <th title="Barcode Mismatches Index 1">MM i7</th>
-                    <th title="Barcode Mismatches Index 2">MM i5</th>
-                    {% endif %}
+                <th>Index Kit</th>
+                <th>Index (i7)</th>
+                <th>Index (i5)</th>
+                {% if show_bulk_actions %}
+                <th>Lanes</th>
+                <th>Override Cycles</th>
+                <th title="Barcode Mismatches Index 1">MM i7</th>
+                <th title="Barcode Mismatches Index 2">MM i5</th>
                 {% endif %}
                 {% if editable %}
                 <th class="actions-col"></th>
@@ -49,7 +46,6 @@
             {% for sample in run.samples %}
                 {% with sample=sample, run_id=run.id, run_cycles=run.run_cycles,
                         run_updated_at=run.updated_at,
-                        show_drop_zones=show_drop_zones,
                         num_lanes=num_lanes, show_bulk_actions=show_bulk_actions,
                         context=context, editable=editable, show_checkboxes=None %}
                 {% include "wizard/_sample_row.html" %}

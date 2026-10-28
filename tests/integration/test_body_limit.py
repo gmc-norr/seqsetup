@@ -68,8 +68,8 @@ class TestARefusedRequestChangesNothing:
             self, logged_in_client, fresh_app):
         _app, ctx, _db = fresh_app
         run_id = _create_run(logged_in_client)
-        added = logged_in_client.post(f"/runs/{run_id}/samples", headers=_ORIGIN,
-                                      data={"sample_id": "S001", "test_id": "WGS", "test_version": "1"})
+        added = logged_in_client.post(f"/runs/{run_id}/samples/bulk", headers=_ORIGIN,
+                                      data={"paste_data": "S001\tWGS", "lanes": "1"})
         assert added.status_code == 200
         run = ctx.run_repo.get_by_id(run_id)
         response = logged_in_client.post(

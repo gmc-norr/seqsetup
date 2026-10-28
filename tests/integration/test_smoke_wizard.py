@@ -7,8 +7,6 @@ Covers the core HTMX flows that build up a run from blank to ready:
 - POST /runs/{id}/instrument switches platform
 """
 
-import pytest
-
 from .page_shows import shown_indexes, shown_mismatches, shown_override_cycles, shown_setting, shown_tests
 from .conftest import nothing_stored, run_version, seed_stored_exports, stored_export
 
@@ -97,34 +95,6 @@ class TestRunEditing:
         assert updated.instrument_platform.value == "MiSeq i100 Series"
 
 
-class TestSampleAddition:
-    def test_add_sample_to_draft_run(self, logged_in_client, fresh_app):
-        _app, ctx, _db = fresh_app
-        run_id = _create_run(logged_in_client)
-
-        response = logged_in_client.post(
-            f"/runs/{run_id}/samples",
-            data={"sample_id": "S001", "test_id": "WGS", "test_version": "1"},
-            headers=_origin(),
-        )
-        assert response.status_code == 200
-
-        updated = ctx.run_repo.get_by_id(run_id)
-        assert len(updated.samples) == 1
-        assert updated.samples[0].sample_id == "S001"
-        assert updated.samples[0].test_id == "WGS"
-
-    def test_add_sample_rejects_blank_sample_id(self, logged_in_client):
-        run_id = _create_run(logged_in_client)
-        response = logged_in_client.post(
-            f"/runs/{run_id}/samples",
-            data={"sample_id": "", "test_id": "WGS"},
-            headers=_origin(),
-        )
-        assert response.status_code == 400
-        assert "required" in response.text.lower()
-
-
 class TestEditingRequiresDraftStatus:
     """Mutations on a non-DRAFT run are rejected by get_editable_run dep."""
 
@@ -141,8 +111,8 @@ class TestEditingRequiresDraftStatus:
         ctx.run_repo.save(run)
 
         response = logged_in_client.post(
-            f"/runs/{run_id}/samples",
-            data={"sample_id": "S001"},
+            f"/runs/{run_id}/samples/bulk",
+            data={"paste_data": "S001", "lanes": "1"},
             headers=_origin(),
         )
         assert response.status_code == 403
@@ -158,8 +128,8 @@ class TestNoRouteRenamesASample:
         _app, ctx, _db = fresh_app
         run_id = _create_run(logged_in_client)
         assert logged_in_client.post(
-            f"/runs/{run_id}/samples",
-            data={"sample_id": "S001", "sample_name": "Patient A", "project": "P-42"},
+            f"/runs/{run_id}/samples/bulk",
+            data={"paste_data": "S001", "lanes": "1"},
             headers=_origin(),
         ).status_code == 200
         before = ctx.run_repo.get_by_id(run_id).to_dict()
@@ -186,8 +156,8 @@ class TestUpdateSampleSettingsPartialUpdate:
         # Add a sample with explicit index sequences so override_cycles can
         # be computed when blank is submitted.
         response = logged_in_client.post(
-            f"/runs/{run_id}/samples",
-            data={"sample_id": "S001"},
+            f"/runs/{run_id}/samples/bulk",
+            data={"paste_data": "S001", "lanes": "1"},
             headers=_origin(),
         )
         assert response.status_code == 200
@@ -435,16 +405,11 @@ class TestBulkHandlersReachRoutes:
     def _setup_two_samples(self, logged_in_client, fresh_app):
         _app, ctx, _db = fresh_app
         run_id = _create_run(logged_in_client)
-        logged_in_client.post(
-            f"/runs/{run_id}/samples",
-            data={"sample_id": "S1"},
+        assert logged_in_client.post(
+            f"/runs/{run_id}/samples/bulk",
+            data={"paste_data": "S1\nS2", "lanes": "1"},
             headers=_origin(),
-        )
-        logged_in_client.post(
-            f"/runs/{run_id}/samples",
-            data={"sample_id": "S2"},
-            headers=_origin(),
-        )
+        ).status_code == 200
         run = ctx.run_repo.get_by_id(run_id)
         return ctx, run_id, [s.id for s in run.samples]
 

@@ -4,9 +4,9 @@ Lane Assignment
 A flowcell has one or more lanes. A sample's lane assignment decides which
 lane(s) its reads are sorted into during demultiplexing. A new sample is
 never left without a lane: pasted samples start in lane 1 (change this
-before previewing, in the **Lanes for these samples** box), a single
-sample added by hand is assigned lane 1, and samples brought in from a LIMS
-worklist go to the lanes ticked under **Lanes for these samples** next to
+before previewing, in the **Lanes for these samples** box), and samples
+brought in from a LIMS worklist go to the lanes ticked under **Lanes for
+these samples** next to
 the worksheet picker (lane 1 to start). To put a sample into *every* lane
 of the flowcell, tick it, select **All lanes** in the bulk-action panel to
 tick every lane number, and select **Apply** (see :ref:`Putting samples in

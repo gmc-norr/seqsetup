@@ -557,7 +557,7 @@ def test_indexes_upload_rejects_standard_user(logged_in_standard_client):
 
 
 def test_sample_add_emits_audit(logged_in_client, fresh_app, monkeypatch):
-    """POST /runs/{id}/samples emits sample.added audit event."""
+    """POST /runs/{id}/samples/bulk emits sample.bulk_added audit event."""
     from seqsetup.models.sequencing_run import SequencingRun, InstrumentPlatform
     import seqsetup.routes.samples as samples_module
 
@@ -578,13 +578,13 @@ def test_sample_add_emits_audit(logged_in_client, fresh_app, monkeypatch):
     hold_edit_lock(ctx, run.id)
 
     response = logged_in_client.post(
-        f"/runs/{run.id}/samples",
-        data={"sample_id": "S1", "test_id": "WGS", "test_version": "1"},
+        f"/runs/{run.id}/samples/bulk",
+        data={"paste_data": "S1", "lanes": "1"},
         headers={"Origin": "http://testserver"},
     )
     assert response.status_code == 200
-    assert any(c.get("event") == "sample.added" for c in captured), (
-        f"Expected sample.added in audit; got events: {[c.get('event') for c in captured]}"
+    assert any(c.get("event") == "sample.bulk_added" for c in captured), (
+        f"Expected sample.bulk_added in audit; got events: {[c.get('event') for c in captured]}"
     )
 
 

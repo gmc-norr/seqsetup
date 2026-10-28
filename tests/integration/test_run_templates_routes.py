@@ -22,7 +22,8 @@ def _create_run(client) -> str:
 
 def _add_sample(client, run_id, sample_id="S1"):
     r = client.post(
-        f"/runs/{run_id}/samples", data={"sample_id": sample_id}, headers=_origin()
+        f"/runs/{run_id}/samples/bulk", data={"paste_data": sample_id, "lanes": "1"},
+        headers=_origin()
     )
     assert r.status_code == 200
 

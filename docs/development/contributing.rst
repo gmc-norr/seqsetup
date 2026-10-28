@@ -604,8 +604,8 @@ The Index Safety Net
 another sample's index, or the wrong lane, in a stored Sample Sheet. The
 integration net builds a run of 40 to 96 samples through the real routes by
 the paths listed in ``_ASSIGN_PATHS`` and ``_LANE_PATHS`` -- a paste with
-index columns (typed and uploaded), a LIMS worklist import on picked lanes, a
-sample added by hand, one drop, a single index onto a sample that already has
+index columns (typed and uploaded), a LIMS worklist import on picked lanes,
+one drop, a single index onto a sample that already has
 a pair, a drop on ticked rows, several indexes dropped at once in a shuffled
 order (onto empty rows and onto filled ones), a drop naming one of two kit
 versions by its fingerprint, clear and drop again (whole and half), a drop

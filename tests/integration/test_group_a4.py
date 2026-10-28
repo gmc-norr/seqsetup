@@ -811,47 +811,6 @@ class TestTheSampleTableShowsTheVersion:
         assert '<td title="WGS">WGS</td>' in page
 
 
-class TestAddingOneSample:
-    """POST /runs/{run_id}/samples takes a version, with the rules of Set test."""
-
-    def _add(self, client, run_id, **fields):
-        from .test_paste_preview import ORIGIN
-        return client.post(f"/runs/{run_id}/samples", data={"sample_id": "S9", **fields},
-                           headers=ORIGIN)
-
-    def test_both(self, logged_in_client, fresh_app):
-        from .test_paste_preview import _run
-        _app, ctx, _db = fresh_app
-        run_id = _run(ctx)
-        r = self._add(logged_in_client, run_id, test_id="WGS", test_version="1")
-        assert r.status_code == 200
-        assert _tests_of(ctx, run_id) == {"S9": ("WGS", "1")}
-        (event,) = ctx.audit_event_repo.search(limit=5, event_prefix="sample.added")
-        assert event.details["test_version"] == "1"
-
-    def test_neither(self, logged_in_client, fresh_app):
-        from .test_paste_preview import _run
-        _app, ctx, _db = fresh_app
-        run_id = _run(ctx)
-        assert self._add(logged_in_client, run_id).status_code == 200
-        assert _tests_of(ctx, run_id) == {"S9": ("", "")}
-
-    @pytest.mark.parametrize("fields,message", [
-        ({"test_id": "WGS"}, "Give the test version too, for example 1."),
-        ({"test_version": "1"}, "Pick a test for this version."),
-        ({"test_id": "WGS", "test_version": "1.x"},
-         "A test version is 1, 2 or 3 whole numbers joined by dots, each at most 9 digits, "
-         "like 1, 1.2 or 1.2.3."),
-    ])
-    def test_refused(self, logged_in_client, fresh_app, fields, message):
-        from .test_paste_preview import _run
-        _app, ctx, _db = fresh_app
-        run_id = _run(ctx)
-        r = self._add(logged_in_client, run_id, **fields)
-        assert (r.status_code, r.text) == (400, message)
-        assert _tests_of(ctx, run_id) == {}
-
-
 class TestALimsWorklistCarriesVersions:
     """The worklist import sets each sample's version; a bad one refuses the
     whole worklist (spec §2)."""

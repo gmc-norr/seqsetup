@@ -17,7 +17,7 @@ from .conftest import hold_edit_lock, import_from_preview
 
 ORIGIN = {"Origin": "http://testserver"}
 RUN = "long-text-run"
-LONG, FULL = "A" * 257, "A" * 256
+LONG = "A" * 257
 
 
 def _run(ctx, sample_ids=()):
@@ -33,36 +33,6 @@ def _run(ctx, sample_ids=()):
 
 def _stored(ctx):
     return ctx.run_repo.get_by_id(RUN).to_dict()
-
-
-LABELS = {"sample_id": "sample ID", "sample_name": "sample name", "project": "project",
-          "test_id": "test"}
-
-
-class TestAddingOneSample:
-
-    @pytest.mark.parametrize("field", ["sample_id", "sample_name", "project", "test_id"])
-    def test_a_long_value_is_400(self, logged_in_client, fresh_app, field):
-        _app, ctx, _db = fresh_app
-        _run(ctx)
-        before = _stored(ctx)
-        data = {"sample_id": "P1", field: LONG}
-
-        resp = logged_in_client.post(f"/runs/{RUN}/samples", data=data, headers=ORIGIN)
-
-        assert resp.status_code == 400, resp.text[:300]
-        assert resp.text == f"The {LABELS[field]} is longer than 256 characters. Nothing was saved."
-        assert _stored(ctx) == before
-
-    def test_256_is_kept_whole(self, logged_in_client, fresh_app):
-        _app, ctx, _db = fresh_app
-        _run(ctx)
-
-        resp = logged_in_client.post(f"/runs/{RUN}/samples", data={"sample_id": f"  {FULL}  "},
-                                     headers=ORIGIN)
-
-        assert resp.status_code == 200, resp.text[:300]
-        assert [s["sample_id"] for s in _stored(ctx)["samples"]] == [FULL]
 
 
 class TestSettingATestOnSelectedSamples:
