@@ -134,7 +134,8 @@ Per CLAUDE.md hard rules:
   sample ID, sample name, project, test, worksheet ID) is **rejected** over
   `MAX_SAMPLE_TEXT` (256), never cut — a cut ID is another ID.
 - Numbers: **clamp** to valid range. Validator: `clamp(lo, hi)`.
-- DNA sequences: **reject** invalid bases. Validator: `dna_upper_or_reject`.
+- DNA sequences: **reject** invalid bases. No form takes one; the `Index`
+  model refuses them on every assignment (`VALID_DNA_RE`, `models/index.py`).
 - Enums (e.g. `UserRole`): **reject** unknown values. (Pydantic default.)
 - Password strength: **reject** weak. (Pydantic `Field(min_length=12)`.)
 

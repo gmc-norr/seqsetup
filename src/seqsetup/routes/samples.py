@@ -16,15 +16,13 @@ from starlette.responses import HTMLResponse, Response
 
 from ..context import AppContext
 from ..data.instruments import get_lanes_for_flowcell
-from ..models.index import Index, IndexKit, IndexType
+from ..models.index import Index, IndexType
 from ..models.sample import (
     MAX_SAMPLE_TEXT,
     SAMPLE_TEXT_LABELS,
     TEST_VERSION_RE,
     TEST_VERSION_RULE,
-    ZERO_SAMPLE_ID_RULE,
     Sample,
-    is_zero_only,
     shown_value,
 )
 from ..models import sequencing_run as sequencing_run_module
@@ -147,16 +145,12 @@ def _render_sample_row(
     request: Request,
     sample: Sample,
     run: SequencingRun,
-    *,
-    show_drop_zones: bool,
 ) -> HTMLResponse:
     """Render one ``wizard/_sample_row.html`` fragment with the canonical
     kwarg shape used after a per-sample mutation.
 
     Previously this dict appeared verbatim in five handlers; a new template
-    parameter (e.g. when a new column ships) had to be added in each. The
-    only per-callsite axis was ``show_drop_zones`` (false on the initial
-    add/update, true after an index assign/clear).
+    parameter (e.g. when a new column ships) had to be added in each.
     """
     num_lanes = get_lanes_for_flowcell(run.instrument_platform, run.flowcell_type)
     return render(request, "wizard/_sample_row.html", {
@@ -164,7 +158,6 @@ def _render_sample_row(
         "run_id": run.id,
         "run_cycles": run.run_cycles,
         "run_updated_at": run.updated_at,
-        "show_drop_zones": show_drop_zones,
         "num_lanes": num_lanes,
         "show_bulk_actions": True,
         "context": "",
@@ -718,58 +711,6 @@ def _panel_position(idx_type: str, index, kit) -> int:
 # ---------------------------------------------------------------------------
 # Mutation handlers — all require DRAFT run via Depends(get_editable_run)
 # ---------------------------------------------------------------------------
-
-
-@router.post("/runs/{run_id}/samples", response_class=HTMLResponse)
-def add_sample(
-    request: Request,
-    form: FormData = Depends(submitted_form),
-    run: SequencingRun = Depends(get_editable_run),
-    ctx: AppContext = Depends(get_ctx),
-) -> Response:
-    """POST /runs/{run_id}/samples — add a single sample (legacy non-wizard form)."""
-    run_id = run.id
-    sample_id = form.get("sample_id", "")
-    sample_name = form.get("sample_name", "")
-    project = form.get("project", "")
-    test_id = form.get("test_id", "")
-
-    if not sample_id or not sample_id.strip():
-        return Response("sample_id is required", status_code=400)
-    for field, value in (("sample_id", sample_id), ("sample_name", sample_name),
-                         ("project", project), ("test_id", test_id)):
-        if refusal := _too_long(field, value):
-            return Response(refusal, status_code=400)
-    sample_id = sanitize_string(sample_id, 256)
-    if is_zero_only(sample_id):
-        return Response(f"{ZERO_SAMPLE_ID_RULE}.", status_code=400)
-    sample_name = sanitize_string(sample_name, 256)
-    project = sanitize_string(project, 256)
-    test_id = sanitize_string(test_id, 256)
-    test_version, problem = _test_version_with(test_id, form.get("test_version", ""))
-    if problem:
-        return Response(problem, status_code=400)
-
-    sample = Sample(
-        sample_id=sample_id,
-        sample_name=sample_name,
-        project=project,
-        test_id=test_id,
-        test_version=test_version,
-        lanes=[1],
-    )
-    with saving_run(run, ctx, request):
-        run.add_sample(sample)
-    audit(
-        "sample.added",
-        actor=get_username(request),
-        target=run_id,
-        sample_id=sample.id,
-        test_id=sample.test_id,
-        test_version=sample.test_version,
-    )
-
-    return _render_sample_row(request, sample, run, show_drop_zones=False)
 
 
 @router.post("/runs/{run_id}/samples/bulk", response_class=HTMLResponse)
@@ -1948,7 +1889,6 @@ def delete_samples_bulk(
     num_lanes = get_lanes_for_flowcell(run.instrument_platform, run.flowcell_type)
     return render(request, "wizard/_sample_table.html", {
         "run": run,
-        "show_drop_zones": True,
         "index_kits": None,
         "num_lanes": num_lanes,
         "show_bulk_actions": True,
@@ -2073,7 +2013,7 @@ def assign_index(
         kit_name=kit.name if kit else "",
     )
 
-    return _render_sample_row(request, sample, run, show_drop_zones=True)
+    return _render_sample_row(request, sample, run)
 
 
 @router.post("/runs/{run_id}/samples/{sample_id}/clear-index", response_class=HTMLResponse)
@@ -2129,7 +2069,7 @@ def clear_index(
             sample_id=sample.id,
             index_type=index_type,
         )
-        return _render_sample_row(request, sample, run, show_drop_zones=True)
+        return _render_sample_row(request, sample, run)
 
     return Response("")
 
@@ -2250,4 +2190,4 @@ def update_sample_settings(
         sample_id=sample.id,
     )
 
-    return _render_sample_row(request, sample, run, show_drop_zones=True)
+    return _render_sample_row(request, sample, run)

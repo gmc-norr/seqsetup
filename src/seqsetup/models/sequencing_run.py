@@ -437,21 +437,6 @@ class SequencingRun:
         if updated_by:
             self.updated_by = updated_by
 
-    def add_analysis(self, analysis: Analysis) -> None:
-        """Add an analysis."""
-        self.analyses.append(analysis)
-
-    def remove_analysis(self, analysis_id: str) -> None:
-        """Remove an analysis by ID."""
-        self.analyses = [a for a in self.analyses if a.id != analysis_id]
-
-    def get_analysis(self, analysis_id: str) -> Optional[Analysis]:
-        """Get an analysis by ID."""
-        for analysis in self.analyses:
-            if analysis.id == analysis_id:
-                return analysis
-        return None
-
     @property
     def has_samples(self) -> bool:
         """Check if run has any samples."""

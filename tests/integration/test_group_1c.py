@@ -451,14 +451,3 @@ class TestSampleIdCell:
         page = logged_in_client.get("/runs/f5-page").text
 
         assert f'<td class="sample-id-cell" title="{self.LONG_ID}">' in page
-
-    def test_added_row_marks_the_sample_id_cell(self, logged_in_client, fresh_app):
-        _app, ctx, _db = fresh_app
-        ctx.run_repo.save(SequencingRun(id="f5-add", run_name="R", flowcell_type="10B",
-                                        run_cycles=RunCycles(151, 151, 10, 10)))
-        hold_edit_lock(ctx, "f5-add")
-
-        resp = logged_in_client.post("/runs/f5-add/samples", data={"sample_id": self.LONG_ID}, headers=ORIGIN)
-
-        assert resp.status_code == 200
-        assert f'<td class="sample-id-cell" title="{self.LONG_ID}">' in resp.text

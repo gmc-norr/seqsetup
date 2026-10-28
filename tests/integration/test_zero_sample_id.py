@@ -5,8 +5,6 @@ arrives as the JSON number 0 and looks like a sample called "0". Paste,
 LIMS import and manual entry each refuse it and save nothing.
 """
 
-import pytest
-
 from seqsetup.models.sample import Sample
 from seqsetup.models.sample_api_config import SampleApiConfig
 from seqsetup.models.sequencing_run import InstrumentPlatform, RunCycles, SequencingRun
@@ -30,21 +28,6 @@ def _run(ctx, sample_ids=()):
 
 def _stored(ctx):
     return ctx.run_repo.get_by_id(RUN)
-
-
-class TestManualEntry:
-    @pytest.mark.parametrize("value", ["0", "00"])
-    def test_adding_a_sample_called_zero_is_400(self, logged_in_client, fresh_app, value):
-        _app, ctx, _db = fresh_app
-        _run(ctx)
-        before = _stored(ctx).to_dict()
-
-        resp = logged_in_client.post(
-            f"/runs/{RUN}/samples", data={"sample_id": value}, headers=ORIGIN)
-
-        assert resp.status_code == 400, resp.text[:300]
-        assert "only of zeros" in resp.text
-        assert _stored(ctx).to_dict() == before
 
 
 class TestPaste:

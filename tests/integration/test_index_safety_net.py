@@ -94,7 +94,6 @@ _ASSIGN_PATHS = [
 _LANE_PATHS = [
     "the paste's lanes",
     "the LIMS import's picked lanes",
-    "a sample added by hand",
     "set lanes on a subset",
 ]
 # Edits that must move no index and no lane.
@@ -560,14 +559,6 @@ class Net:
             self.expected.add(name, lanes, path, i7=i7, i5=i5)
         self.expected.paths["the LIMS import's picked lanes"] += 1
 
-    def add_by_hand(self, how_many: int):
-        """A sample added one at a time: the app gives it lane 1."""
-        for _ in range(how_many):
-            name = next(self.names)
-            answer = self._post("/samples", sample_id=name)
-            assert answer.status_code == 200, answer.text[:300]
-            self.expected.add(name, [1], "a sample added by hand")
-
     # -- the paths that set an index -----------------------------------
 
     def drop_one_pair(self, rows: list[dict], kit=None, path="one drop: a pair"):
@@ -962,7 +953,6 @@ class Net:
             lambda: self.paste_without_indexes(blocks["paste plain"]),
             lambda: self.lims_import(blocks["lims indexed"], True, "W-INDEXED"),
             lambda: self.lims_import(blocks["lims plain"], False, "W-PLAIN"),
-            lambda: self.add_by_hand(blocks["by hand"]),
         ]
         self.rng.shuffle(making)
         for step in making:
@@ -1025,19 +1015,18 @@ class Net:
         random share of what is left over. Giving each path a random share of
         the whole and then raising it to its fewest could leave the last path
         below its own (the soak's seeds 10 and 15)."""
-        by_hand = self.rng.randint(1, 3)
-        spare = total - by_hand - sum(self._FEWEST.values())
+        spare = total - sum(self._FEWEST.values())
         assert spare >= 0, (
             f"{total} samples is too few: the making paths need "
-            f"{sum(self._FEWEST.values()) + by_hand}")
+            f"{sum(self._FEWEST.values())}")
         shares = [self.rng.random() for _ in range(len(self._FEWEST))]
         extra = [int(spare * share / sum(shares)) for share in shares]
         extra[0] += spare - sum(extra)
         counts = {name: fewest + more
                   for (name, fewest), more in zip(self._FEWEST.items(), extra,
                                                   strict=True)}
-        assert sum(counts.values()) + by_hand == total, counts
-        return dict(counts, **{"by hand": by_hand})
+        assert sum(counts.values()) == total, counts
+        return counts
 
     # -- Ready, then the sheets ----------------------------------------
 

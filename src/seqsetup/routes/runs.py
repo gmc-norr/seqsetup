@@ -189,17 +189,6 @@ def _export_input_fingerprint(run: SequencingRun) -> str:
 router = APIRouter(tags=["runs"])
 
 
-def _int_field(form, key: str, default: int = 0) -> int:
-    """Parse an integer from a Starlette FormData, returning ``default`` on failure."""
-    raw = form.get(key)
-    if raw is None or raw == "":
-        return default
-    try:
-        return int(raw)
-    except (TypeError, ValueError):
-        return default
-
-
 # The run's version, as the setup page carries it: its updated_at. The page
 # sends it with every save it makes; POST /runs/{id}/setup writes the whole
 # form, so it refuses a version that is not the stored one — a tab left open

@@ -312,7 +312,7 @@ class TestSampleSheetV2Exporter:
         section from the DragenGermline profile the sample's test names -- the
         genome included -- not from the Analysis object."""
         sample_analysis.sample_ids = [sample_run.samples[0].sample_id]
-        sample_run.add_analysis(sample_analysis)
+        sample_run.analyses.append(sample_analysis)
 
         output = _sheet(sample_run)
 
@@ -968,7 +968,7 @@ class TestSampleIdentifiersWrittenExactly:
             )],
         )
         if analysis:
-            run.add_analysis(analysis)
+            run.analyses.append(analysis)
         return run
 
     def _section(self, output, name):

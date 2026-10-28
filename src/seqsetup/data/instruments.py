@@ -356,17 +356,6 @@ def _initialize_at_start() -> None:
 _initialize_at_start()
 
 
-def get_instrument_names() -> list[str]:
-    """Get list of all configured instrument names.
-
-    Returns synced instrument names if available, otherwise YAML names.
-    """
-    synced = _get_synced_instruments()
-    if synced:
-        return list(synced.keys())
-    return list(_instruments.keys())
-
-
 def get_instrument_config(name: str) -> Optional[dict]:
     """Get configuration for a specific instrument by name.
 
@@ -456,34 +445,6 @@ def get_flowcells_for_instrument_name(name: str, instrument_config=None) -> dict
     if config:
         return config.get("flowcells", {})
     return {}
-
-
-def get_flowcells_list_for_instrument_name(name: str, instrument_config=None) -> list[dict]:
-    """Get flowcells as a list of dicts for an instrument.
-
-    Returns list of {"name", "lanes", "reads", "reagent_kits"} dicts.
-    When instrument_config has custom entries, returns those; otherwise
-    converts YAML format to list format.
-    """
-    if instrument_config:
-        custom = instrument_config.get_custom_flowcells(name)
-        if custom:
-            return custom
-
-    config = get_instrument_config(name)
-    if not config:
-        return []
-
-    yaml_flowcells = config.get("flowcells", {})
-    return [
-        {
-            "name": fc_name,
-            "lanes": fc_data.get("lanes", 1),
-            "reads": fc_data.get("reads", 0),
-            "reagent_kits": fc_data.get("reagent_kits", []),
-        }
-        for fc_name, fc_data in yaml_flowcells.items()
-    ]
 
 
 def get_reagent_kits_for_flowcell_by_name(
@@ -676,17 +637,6 @@ def get_channel_config_by_name(name: str) -> Optional[dict]:
     }
 
 
-def has_dragen_onboard_by_name(name: str) -> bool:
-    """Check if an instrument has DRAGEN onboard hardware.
-
-    Returns True for instruments with has_dragen_onboard: true in config.
-    """
-    config = get_instrument_config(name)
-    if config:
-        return config.get("has_dragen_onboard", False)
-    return False
-
-
 def get_onboard_applications_by_name(name: str, instrument_config=None) -> list[dict]:
     """Get onboard applications and their software versions for an instrument.
 
@@ -720,17 +670,6 @@ def get_onboard_applications_by_name(name: str, instrument_config=None) -> list[
         {"name": app_name, "software_version": app_config.get("software_version", "")}
         for app_name, app_config in yaml_apps.items()
     ]
-
-
-def get_yaml_onboard_application_names(name: str) -> list[str]:
-    """Get the application names defined in YAML for an instrument.
-
-    Used to provide suggestions in the admin UI.
-    """
-    config = get_instrument_config(name)
-    if not config:
-        return []
-    return list(config.get("onboard_applications", {}).keys())
 
 
 def get_default_cycles(reagent_kit: int) -> dict:
@@ -962,11 +901,6 @@ def get_chemistry_type(platform: InstrumentPlatform) -> ChemistryType:
     return get_chemistry_type_by_name(_platform_to_name(platform))
 
 
-def is_two_color_chemistry(platform: InstrumentPlatform) -> bool:
-    """Check if an instrument uses 2-color chemistry (legacy)."""
-    return get_chemistry_type(platform) == ChemistryType.TWO_COLOR
-
-
 def is_color_balance_enabled(platform: InstrumentPlatform) -> bool:
     """Check if color balance analysis is enabled for an instrument (legacy)."""
     return is_color_balance_enabled_by_name(_platform_to_name(platform))
@@ -975,18 +909,6 @@ def is_color_balance_enabled(platform: InstrumentPlatform) -> bool:
 def get_channel_config(platform: InstrumentPlatform) -> Optional[dict]:
     """Get dye channel configuration for an instrument platform (legacy)."""
     return get_channel_config_by_name(_platform_to_name(platform))
-
-
-def get_samplesheet_versions(platform: InstrumentPlatform) -> list[int]:
-    """Get supported samplesheet versions for an instrument platform.
-
-    Returns list of supported versions (e.g. [1, 2] or [2]).
-    Defaults to [2] if not specified in config.
-    """
-    config = get_instrument_config(_platform_to_name(platform))
-    if config:
-        return config.get("samplesheet_versions", [2])
-    return [2]
 
 
 def get_samplesheet_platform_name(platform: InstrumentPlatform) -> str:

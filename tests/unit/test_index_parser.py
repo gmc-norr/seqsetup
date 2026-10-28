@@ -565,24 +565,6 @@ index_pairs:
 class TestSemanticVersionValidation:
     """Tests for semantic version validation."""
 
-    def test_validate_semantic_version_valid(self):
-        """Test valid semantic versions."""
-        from seqsetup.services.index_parser import validate_semantic_version
-
-        valid_versions = ["1.0", "1.0.0", "2.1", "2.1.3", "10.20.30", "0.1.0"]
-        for v in valid_versions:
-            is_valid, error = validate_semantic_version(v)
-            assert is_valid, f"Expected '{v}' to be valid, got: {error}"
-
-    def test_validate_semantic_version_invalid(self):
-        """Test invalid semantic versions."""
-        from seqsetup.services.index_parser import validate_semantic_version
-
-        invalid_versions = ["1", "v1.0", "1.0.0.0", "1.x", "latest", "a.b.c", ""]
-        for v in invalid_versions:
-            is_valid, error = validate_semantic_version(v)
-            assert not is_valid, f"Expected '{v}' to be invalid"
-
     def test_normalize_version(self):
         """Test version normalization."""
         from seqsetup.services.index_parser import normalize_version

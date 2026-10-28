@@ -83,7 +83,7 @@
                 </div>
             </aside>
             <div {% if has_unindexed %}class="run-page-sample-panel"{% else %}:class="{ 'run-page-sample-panel': editingIndexes }"{% endif %}>
-                {% with run=run, show_drop_zones=True, index_kits=index_kits,
+                {% with run=run, index_kits=index_kits,
                         num_lanes=num_lanes, show_bulk_actions=True, context='',
                         test_profiles=test_profiles, editable=is_editable %}
                 {% include "wizard/_sample_table.html" %}
@@ -91,7 +91,7 @@
             </div>
         </div>
         {% else %}
-        {% with run=run, show_drop_zones=True, index_kits=index_kits,
+        {% with run=run, index_kits=index_kits,
                 num_lanes=num_lanes, show_bulk_actions=True, context='',
                 test_profiles=test_profiles, editable=is_editable %}
         {% include "wizard/_sample_table.html" %}
@@ -105,7 +105,7 @@
         {# Full columns (indexes, lanes, settings) so a locked run can be
            checked before loading; editable=False makes every cell
            read-only and drops the checkboxes and bulk panel. #}
-        {% with run=run, show_drop_zones=True, index_kits=index_kits,
+        {% with run=run, index_kits=index_kits,
                 num_lanes=num_lanes, show_bulk_actions=True, context='',
                 test_profiles=test_profiles, editable=is_editable %}
         {% include "wizard/_sample_table.html" %}

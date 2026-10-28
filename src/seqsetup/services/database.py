@@ -234,13 +234,3 @@ def get_db() -> Database:
     if _db is None:
         return init_db()
     return _db
-
-
-def close_db() -> None:
-    """Close the database connection."""
-    global _client, _db
-
-    if _client is not None:
-        _client.close()
-        _client = None
-        _db = None

@@ -4,7 +4,6 @@ import pytest
 
 from seqsetup.forms.validators import (
     clamp,
-    dna_upper_or_reject,
     strip_and_truncate,
 )
 
@@ -42,28 +41,3 @@ class TestClamp:
     def test_non_int_raises(self):
         with pytest.raises(ValueError):
             clamp(0, 10)("not an int")
-
-
-class TestDnaUpperOrReject:
-    def test_lowercase_is_uppercased(self):
-        assert dna_upper_or_reject("acgtn") == "ACGTN"
-
-    def test_already_uppercase_unchanged(self):
-        assert dna_upper_or_reject("ACGT") == "ACGT"
-
-    def test_whitespace_stripped(self):
-        assert dna_upper_or_reject("  ACGT  ") == "ACGT"
-
-    def test_empty_ok(self):
-        assert dna_upper_or_reject("") == ""
-
-    def test_none_ok(self):
-        assert dna_upper_or_reject(None) == ""
-
-    def test_invalid_base_rejected(self):
-        with pytest.raises(ValueError):
-            dna_upper_or_reject("ACGTX")
-
-    def test_digit_rejected(self):
-        with pytest.raises(ValueError):
-            dna_upper_or_reject("ACGT1")

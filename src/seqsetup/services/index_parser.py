@@ -8,7 +8,7 @@ import yaml
 
 from ..input_rules.kits import KitFileProblems, KitFileRefused, build_kit, check_kit_data
 from ..input_rules.reader import GIVEN_TWICE, Locations, read_yaml
-from ..input_rules.table import ColumnGivenTwice, TableNotRead, read_table
+from ..input_rules.table import TableNotRead, read_table
 from ..utils.yaml_safety import safe_load_strict
 
 from ..models.index import IndexKit, IndexMode
@@ -457,29 +457,6 @@ def _pairs_by_same_name(i7_indexes: dict, i5_indexes: dict) -> list[dict]:
          "index2": {"name": name, "sequence": i5_indexes[name]}}
         for name, seq in i7_indexes.items()
     ]
-
-
-# Semantic version pattern: X.Y.Z or X.Y (where X, Y, Z are non-negative integers)
-SEMVER_PATTERN = re.compile(r"^(\d+)\.(\d+)(?:\.(\d+))?$")
-
-
-def validate_semantic_version(version: str) -> tuple[bool, str]:
-    """Validate that a version string follows semantic versioning.
-
-    Args:
-        version: Version string to validate
-
-    Returns:
-        Tuple of (is_valid, error_message). error_message is empty if valid.
-    """
-    version = version.strip()
-    if not version:
-        return False, "Version is required"
-
-    if not SEMVER_PATTERN.match(version):
-        return False, f"Version '{version}' is not valid semantic versioning. Use format: X.Y or X.Y.Z (e.g., 1.0, 2.1.3)"
-
-    return True, ""
 
 
 def normalize_version(version: str) -> str:

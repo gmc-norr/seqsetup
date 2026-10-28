@@ -34,7 +34,6 @@ SHOWN_VALUE_FIELDS = {
 
 # Each route here reads none of them, and why it need not.
 NEED_NO_SHOWN_VALUE = {
-    "add_sample": "adds a new row; changes no row the page showed",
     "add_bulk_samples": "a paste adds new rows; changes no row the page showed",
     "preview_paste": "saves nothing",
     "import_worklist_samples": ("adds new rows, and only the plan its preview showed "
@@ -93,7 +92,7 @@ class TestEverySampleChangeChecksThePage:
     def test_the_scan_finds_the_routes_it_guards(self):
         routes = _changing_routes(router)
         for name in ("set_lanes_bulk", "delete_sample", "update_sample_settings",
-                     "assign_index", "add_sample"):
+                     "assign_index"):
             assert name in routes, f"the scan missed {name}"
         assert _reads_a_shown_value(routes["set_lanes_bulk"])
         assert _reads_a_shown_value(routes["delete_sample"])

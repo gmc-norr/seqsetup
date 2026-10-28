@@ -3,7 +3,6 @@
 CLAUDE.md hard rules require:
   - Strings: strip + length-limit (CLAMP, not reject)
   - Numbers: clamp to valid range (CLAMP, not reject)
-  - DNA sequences: uppercase + validate against ``^[ACGTN]*$`` (REJECT bad regex)
 
 Pydantic's built-in constraints (``max_length``, ``ge``, ``le``,
 ``pattern``) all REJECT. These validators implement the reject-vs-clamp
@@ -15,8 +14,6 @@ commit message that introduces it.
 """
 
 from typing import Callable
-
-from ..models.index import VALID_DNA_RE
 
 
 def strip_and_truncate(max_len: int) -> Callable[[object], str]:
@@ -47,18 +44,3 @@ def clamp(lo: int, hi: int) -> Callable[[object], int]:
             raise ValueError(f"expected integer, got {value!r}") from e
         return max(lo, min(hi, n))
     return _v
-
-
-def dna_upper_or_reject(value: object) -> str:
-    """Uppercase and validate as ``[ACGTN]*``. REJECTS invalid sequences.
-
-    This is the only place in the form layer that rejects on bad
-    content: a sample with non-ACGTN bases is clinically wrong and the
-    user should see an error, not silently accept a sanitised version.
-    """
-    if value is None:
-        return ""
-    s = str(value).strip().upper()
-    if not VALID_DNA_RE.match(s):
-        raise ValueError("DNA sequence must contain only A, C, G, T, N")
-    return s

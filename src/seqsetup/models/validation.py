@@ -414,18 +414,6 @@ class IndexDistanceMatrix:
     i5_distances: list[list[Optional[int]]]  # 2D matrix (None on diagonal)
     combined_distances: list[list[Optional[int]]]  # Sum of i7 + i5 distances
 
-    def get_i7_distance(self, idx1: int, idx2: int) -> Optional[int]:
-        """Get i7 distance between samples at indices."""
-        return self.i7_distances[idx1][idx2]
-
-    def get_i5_distance(self, idx1: int, idx2: int) -> Optional[int]:
-        """Get i5 distance between samples at indices."""
-        return self.i5_distances[idx1][idx2]
-
-    def get_combined_distance(self, idx1: int, idx2: int) -> Optional[int]:
-        """Get combined (i7 + i5) distance between samples at indices."""
-        return self.combined_distances[idx1][idx2]
-
 
 @dataclass
 class ValidationResult:
@@ -505,11 +493,3 @@ class ValidationResult:
         """Lanes with a color-balance Error — Mark Ready asks before going on
         (warnings do not count). Empty when color balance is not analysed."""
         return sorted(lane for lane, lb in self.color_balance.items() if lb.has_errors)
-
-    def get_lane_matrix(self, lane: int) -> Optional[IndexDistanceMatrix]:
-        """Get distance matrix for a specific lane."""
-        return self.distance_matrices.get(lane)
-
-    def get_lane_color_balance(self, lane: int) -> Optional[LaneColorBalance]:
-        """Get color balance for a specific lane."""
-        return self.color_balance.get(lane)
