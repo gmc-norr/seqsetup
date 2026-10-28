@@ -151,14 +151,6 @@ body {
     font-size: 0.9rem;
 }
 
-.edit-run-layout .export-panel .validation-summary {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-    font-size: 0.8rem;
-    margin: 0;
-}
-
 .edit-run-layout .export-panel .separator {
     color: var(--text-muted);
     margin: 0 0.25rem;
@@ -168,11 +160,6 @@ body {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.uuid-item .uuid-value {
-    flex: 1 1 auto;
-    min-width: 0;
 }
 
 .uuid-copy-btn {
@@ -287,13 +274,12 @@ body {
 }
 
 .form-group input:focus-visible, .form-group select:focus-visible, .form-group textarea:focus-visible,
-.settings-input:focus-visible, .index-filter-input:focus-visible,
+.index-filter-input:focus-visible,
 .mismatch-input:focus-visible, .override-cycles-input:focus-visible,
 .paste-textarea:focus-visible, .template-name-input:focus-visible, a:focus-visible,
 .paste-link:focus-visible, .paste-select:focus-visible {
     outline: none; box-shadow: var(--focus-ring); border-color: var(--primary);
 }
-.form-group input.is-invalid, .settings-input.is-invalid,
 .form-group input:user-invalid { border-color: var(--danger); background: var(--danger-bg); }
 
 /* Buttons */
@@ -627,10 +613,6 @@ body {
     border-bottom: 1px solid var(--border);
 }
 
-.selection-info .validate-link {
-    margin-left: auto;
-}
-
 .selected-count {
     font-weight: 600;
     color: var(--primary);
@@ -785,31 +767,6 @@ body {
 }
 
 /* Index panel */
-.index-panel h3 {
-    margin-top: 0;
-    font-size: 1rem;
-}
-
-.upload-row {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-}
-
-.upload-row input[type="file"] {
-    width: 100%;
-    font-size: 0.75rem;
-    min-width: 0;
-}
-
-.upload-row button {
-    width: 100%;
-}
-
-.kit-name {
-    font-weight: 500;
-    font-size: 0.8rem;
-}
 
 .index-grid {
     display: grid;
@@ -854,13 +811,6 @@ body {
     padding: 0.25rem 0.5rem;
     background: rgba(14, 116, 144, 0.1);
     border-radius: 4px;
-}
-
-.index-name {
-    font-weight: 500;
-    display: block;
-    margin-bottom: 0.1rem;
-    font-size: 0.7rem;
 }
 
 /* Index kit dropdown */
@@ -1048,7 +998,7 @@ body {
     padding: 0 0.5rem;
 }
 
-.cycle-row, .mismatch-row {
+.cycle-row {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0.5rem;
@@ -1126,12 +1076,6 @@ body {
     flex-wrap: wrap;
 }
 
-.export-option .btn {
-    display: block;
-    text-align: center;
-    text-decoration: none;
-}
-
 /* A step not reached yet: plain grey text, not a warning or an error. */
 .export-waiting, .validate-waiting {
     margin: 0;
@@ -1169,12 +1113,6 @@ body {
     color: var(--text-muted);
     padding: 1rem;
     font-size: 0.875rem;
-}
-
-/* Sample form */
-
-.sample-form .form-group {
-    margin-bottom: 0;
 }
 
 /* Bulk paste section */
@@ -1863,12 +1801,6 @@ body {
     text-decoration: none;
 }
 
-/* Full-width export buttons in wizard review */
-.export-option .export-btn {
-    display: block;
-    width: 100%;
-}
-
 /* Index kits page */
 
 /* Placeholder page */
@@ -1879,11 +1811,11 @@ body {
    The accent tokens (#2563eb, #ea580c) are used for borders and decorative
    elements. For text at small sizes (≤11pt) we use darker AA-safe shades:
    i7-text #1d4ed8 (5.7:1 on has-index tinted bg), i5-text #b73509 (5.0:1). */
-.index-seq.i7, .assigned-index.i7 {
+.assigned-index.i7 {
     color: #1d4ed8; /* darker AA-safe i7 text (vs accent-i7 #2563eb for borders) */
 }
 
-.index-seq.i5, .assigned-index.i5 {
+.assigned-index.i5 {
     color: #b73509; /* darker AA-safe i5 text (vs accent-i5 #ea580c for borders) */
 }
 
@@ -1999,17 +1931,6 @@ body {
     background: var(--danger);
     color: white;
 }
-
-/* Form row for upload form */
-
-.upload-label {
-    font-size: 0.75rem;
-    color: var(--text-muted);
-    margin-bottom: 0.25rem;
-    display: block;
-}
-
-/* Upload form 2-column row */
 
 /* Override cycles / adapter panel in upload form */
 .override-cycles-panel {
@@ -2132,45 +2053,6 @@ body {
     margin: 0.25rem 0 0 0;
 }
 
-/* Auth method selection */
-
-.radio-label, .checkbox-label {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    cursor: pointer;
-    font-weight: 500;
-}
-
-.radio-label input, .checkbox-label input {
-    width: auto;
-    margin: 0;
-}
-
-/* Form layout */
-
-/* Test result display */
-
-.test-result {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.75rem;
-    border-radius: 4px;
-}
-
-.test-result.success {
-    background: rgba(22, 163, 74, 0.1);
-    border: 1px solid var(--success);
-}
-
-.test-result.error {
-    background: rgba(220, 38, 38, 0.1);
-    border: 1px solid var(--danger);
-}
-
-/* Test auth section */
-
 /* Admin section in sidebar */
 .admin-section {
     margin-top: 0.5rem;
@@ -2207,17 +2089,6 @@ body {
     margin: 0.5rem 0 0 0;
 }
 
-.validation-error {
-    padding: 0.35rem 0;
-    color: var(--danger);
-    font-size: 0.875rem;
-    border-bottom: 1px solid rgba(220, 38, 38, 0.1);
-}
-
-.validation-error:last-child {
-    border-bottom: none;
-}
-
 .status-icon.ok {
     color: var(--success);
     font-weight: bold;
@@ -2229,10 +2100,6 @@ body {
     color: var(--text-muted);
     font-size: 0.8rem;
     margin-bottom: 1rem;
-}
-
-.heatmap-controls {
-    margin-bottom: 0.75rem;
 }
 
 .heatmap-toggle {
@@ -2550,14 +2417,6 @@ body {
 .colorbalance-table .base-c { color: #dc2626; }
 .colorbalance-table .base-g { color: #6b7280; }
 .colorbalance-table .base-t { color: #7c3aed; }
-
-.colorbalance-table .channel-green {
-    background: #dcfce7;
-}
-
-.colorbalance-table .channel-red {
-    background: #fee2e2;
-}
 
 .colorbalance-table .channel-high {
     font-weight: 600;
