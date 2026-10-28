@@ -52,15 +52,6 @@ class InstrumentDefinitionRepository(BaseRepository[InstrumentDefinition]):
         """Return the number of instrument definitions."""
         return self.collection.count_documents({})
 
-    def has_instruments(self) -> bool:
-        """Check if any instrument definitions exist."""
-        return self.count() > 0
-
-    def list_enabled(self) -> list[InstrumentDefinition]:
-        """Get all enabled instrument definitions."""
-        docs = self.collection.find({"enabled": True})
-        return [InstrumentDefinition.from_dict(doc) for doc in docs]
-
     def set_enabled(self, instrument_id: str, enabled: bool) -> bool:
         """Set the enabled status of an instrument.
 

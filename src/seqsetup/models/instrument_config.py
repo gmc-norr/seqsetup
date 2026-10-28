@@ -28,10 +28,6 @@ class InstrumentConfig:
         """Check if instrument is enabled. Defaults to True for backward compatibility."""
         return self.enabled_instruments.get(instrument_name, True)
 
-    def set_instrument_enabled(self, instrument_name: str, enabled: bool) -> None:
-        """Set instrument enabled status."""
-        self.enabled_instruments[instrument_name] = enabled
-
     def get_onboard_applications(self, instrument_name: str) -> list[dict]:
         """Get onboard application entries for an instrument.
 
@@ -39,10 +35,6 @@ class InstrumentConfig:
         or empty list if no entries configured.
         """
         return self.onboard_applications.get(instrument_name, [])
-
-    def set_onboard_applications(self, instrument_name: str, apps: list[dict]) -> None:
-        """Set onboard application entries for an instrument."""
-        self.onboard_applications[instrument_name] = apps
 
     def get_custom_flowcells(self, instrument_name: str) -> list[dict]:
         """Get custom flowcell entries for an instrument.
@@ -52,34 +44,9 @@ class InstrumentConfig:
         """
         return self.custom_flowcells.get(instrument_name, [])
 
-    def set_custom_flowcells(self, instrument_name: str, flowcells: list[dict]) -> None:
-        """Set custom flowcell entries for an instrument."""
-        self.custom_flowcells[instrument_name] = flowcells
-
     def get_custom_instruments(self) -> list[dict]:
         """Get list of custom instruments defined via admin UI."""
         return self.custom_instruments.copy()
-
-    def add_custom_instrument(self, instrument: dict) -> None:
-        """Add a custom instrument."""
-        # Remove existing instrument with same name if present
-        self.custom_instruments = [
-            i for i in self.custom_instruments if i.get("name") != instrument.get("name")
-        ]
-        self.custom_instruments.append(instrument)
-
-    def remove_custom_instrument(self, instrument_name: str) -> None:
-        """Remove a custom instrument by name."""
-        self.custom_instruments = [
-            i for i in self.custom_instruments if i.get("name") != instrument_name
-        ]
-
-    def get_custom_instrument(self, instrument_name: str) -> dict | None:
-        """Get a custom instrument by name."""
-        for inst in self.custom_instruments:
-            if inst.get("name") == instrument_name:
-                return inst
-        return None
 
     def to_dict(self) -> dict:
         """Convert to dictionary for storage."""

@@ -451,10 +451,3 @@ class InstrumentDefinition:
             source_file=source_file,
             synced_at=utcnow(),
         )
-
-    def get_flowcell(self, name: str) -> Optional[FlowcellDefinition]:
-        """Get a flowcell by name."""
-        for fc in self.flowcells:
-            if fc.name == name:
-                return fc
-        return None

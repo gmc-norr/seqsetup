@@ -60,15 +60,6 @@ class IndexKitRepository(BaseRepository[IndexKit]):
         """
         return [kit for kit in self.list_all() if kit.get_index_by_id(index_id)]
 
-    def delete_synced(self) -> int:
-        """Delete all synced index kits (source == 'github').
-
-        Returns:
-            Number of kits deleted.
-        """
-        result = self.collection.delete_many({"source": "github"})
-        return result.deleted_count
-
     def delete_synced_except(self, keep_kit_ids: list[str]) -> int:
         """Delete synced index kits (source == 'github') except those whose
         kit_id is in ``keep_kit_ids``.
