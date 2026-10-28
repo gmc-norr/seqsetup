@@ -28,10 +28,8 @@ import io
 import sys
 
 DEFAULT_UNTRANSLATED = {"IndexI7", "IndexI5"}
-# "complete" is the pre-rename stored status; SequencingRun.from_dict loads
-# it as ARCHIVED and the API serves its saved sheet.
-CHECKED_STATUSES = ["ready", "archived", "complete"]
-REPORT_GROUP = {"ready": "ready", "archived": "archived", "complete": "archived"}
+CHECKED_STATUSES = ["ready", "archived"]
+REPORT_GROUP = {status: status for status in CHECKED_STATUSES}
 
 
 def untranslated_names(app_profile_docs) -> set[str]:
@@ -124,7 +122,7 @@ def _stored_sheet(db, doc):
     from seqsetup.repositories.run_export_repo import RunExportRepository
     from seqsetup.services.run_exports import read_export
 
-    # Without the samples: this needs only the manifest, the legacy field,
+    # Without the samples: this needs only the manifest,
     # the instrument and the withheld note, and building every Sample would
     # make a run with (say) one over-long sample id look like an unreadable
     # record. The rows are checked from the raw sample dicts, as before.
@@ -137,22 +135,13 @@ def _stored_sheet(db, doc):
 
 def check_runs(db) -> tuple[str, int]:
     """Check every Ready/Archived run. Returns (report text, broken run count)."""
-    from seqsetup.models.sequencing_run import (
-        LEGACY_EXPORT_FIELDS, LEGACY_EXPORT_V2_ALIAS,
-    )
     from seqsetup.services.run_exports import ExportDamaged
 
     untranslated = untranslated_names(
         db["application_profiles"].find({}, {"translate": 1})
     )
     broken: dict[str, list[tuple[dict, list[str]]]] = {"ready": [], "archived": []}
-    checked = no_sheet = 0
-    # Only the v2 sheet's own legacy field, for a run stored before the files
-    # moved into their own records, and the one pre-rename name the model also
-    # reads. Not the other four: nothing here can read them, and projecting
-    # the base64 report would pull 14 MB per such run across the wire -- the
-    # very cost this change removed (review 1, P3-3).
-    projection = {LEGACY_EXPORT_FIELDS["samplesheet_v2"]: 1, LEGACY_EXPORT_V2_ALIAS: 1}
+    checked = 0
     runs = db["runs"].find(
         {"status": {"$in": CHECKED_STATUSES}},
         {
@@ -163,7 +152,6 @@ def check_runs(db) -> tuple[str, int]:
             "samplesheet_v1_withheld": 1,
             "samples.sample_id": 1,
             "samples.lanes": 1,
-            **projection,
         },
     )
     for doc in runs:
@@ -180,17 +168,12 @@ def check_runs(db) -> tuple[str, int]:
             broken[REPORT_GROUP[doc["status"]]].append(
                 (doc, [f"this run's record could not be read: {exc}"]))
             continue
-        if not sheet:
-            no_sheet += 1
-            continue
         checked += 1
         problems = find_problems(sheet, doc.get("samples") or [], untranslated)
         if problems:
             broken[REPORT_GROUP[doc["status"]]].append((doc, problems))
 
     lines = [f"Checked {checked} Ready/Archived run(s) with a saved v2 Sample Sheet."]
-    if no_sheet:
-        lines.append(f"{no_sheet} run(s) have no saved v2 sheet (not checked).")
     total = sum(len(v) for v in broken.values())
     if not total:
         lines.append("No broken Sample Sheets found.")

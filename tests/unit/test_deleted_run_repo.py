@@ -26,7 +26,7 @@ def _copy(run_id="r1", who="alice", at=T0, samples=("S1",)):
                         created_by="maker")
     for sid in samples:
         run.add_sample(Sample(sample_id=sid))
-    run.generated_samplesheet_v2 = "[Header]\nsheet bytes\n"
+    run.exports = {"samplesheet_v2": {"id": "a" * 32, "sha256": "b" * 64, "size": 21}}
     return DeletedRun.of(run, who, at)
 
 
@@ -37,7 +37,7 @@ class TestDeletedRunModel:
         c = _copy()
         assert (c.run_id, c.run_name, c.status, c.sample_count, c.created_by,
                 c.deleted_by, c.state) == ("r1", "Run r1", "archived", 1, "maker", "alice", PENDING)
-        assert c.run["generated_samplesheet_v2"] == "[Header]\nsheet bytes\n"
+        assert c.run["exports"] == {"samplesheet_v2": {"id": "a" * 32, "sha256": "b" * 64, "size": 21}}
         assert c.run_version == c.run["updated_at"]
 
     def test_round_trip(self):

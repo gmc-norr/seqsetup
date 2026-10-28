@@ -6,7 +6,7 @@ import secrets
 from pathlib import Path
 
 from .context import AppContext
-from .repositories import IndexKitRepository, RunRepository, TestRepository
+from .repositories import IndexKitRepository, RunRepository
 from .repositories.auth_config_repo import AuthConfigRepository
 from .repositories.instrument_config_repo import InstrumentConfigRepository
 from .repositories.application_profile_repo import ApplicationProfileRepository
@@ -108,7 +108,6 @@ def resolve_session_secret() -> str:
 _REPO_REGISTRY = {
     "index_kit": IndexKitRepository,
     "run": RunRepository,
-    "test": TestRepository,
     "auth_config": AuthConfigRepository,
     "instrument_config": InstrumentConfigRepository,
     "app_profile": ApplicationProfileRepository,
@@ -157,9 +156,6 @@ def get_index_kit_repo() -> IndexKitRepository:
 
 def get_run_repo() -> RunRepository:
     return _get_repo("run")
-
-def get_test_repo() -> TestRepository:
-    return _get_repo("test")
 
 def get_auth_config_repo() -> AuthConfigRepository:
     return _get_repo("auth_config")
@@ -220,7 +216,6 @@ def get_app_context() -> AppContext:
     return AppContext(
         run_repo=get_run_repo(),
         index_kit_repo=get_index_kit_repo(),
-        test_repo=get_test_repo(),
         run_export_repo=get_run_export_repo(),
         test_profile_repo=get_test_profile_repo(),
         app_profile_repo=get_app_profile_repo(),

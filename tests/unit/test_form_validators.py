@@ -5,7 +5,6 @@ import pytest
 from seqsetup.forms.validators import (
     clamp,
     dna_upper_or_reject,
-    json_list,
     strip_and_truncate,
 )
 
@@ -68,26 +67,3 @@ class TestDnaUpperOrReject:
     def test_digit_rejected(self):
         with pytest.raises(ValueError):
             dna_upper_or_reject("ACGT1")
-
-
-class TestJsonList:
-    def test_passes_list_through(self):
-        assert json_list()(["a", "b"]) == ["a", "b"]
-
-    def test_decodes_json_string(self):
-        assert json_list()('["a","b"]') == ["a", "b"]
-
-    def test_empty_array(self):
-        assert json_list()("[]") == []
-
-    def test_bad_json_raises(self):
-        with pytest.raises(ValueError):
-            json_list()("not json")
-
-    def test_json_object_rejected(self):
-        with pytest.raises(ValueError):
-            json_list()('{"a": 1}')
-
-    def test_non_string_non_list_rejected(self):
-        with pytest.raises(ValueError):
-            json_list()(42)

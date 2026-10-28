@@ -100,12 +100,6 @@ class TestApiTokenSerialization:
         token = ApiToken.from_dict({"id": "abc123"})
         assert token.id == "abc123"
 
-    def test_from_dict_backward_compat_no_prefix(self):
-        """Legacy tokens without token_prefix should deserialize with empty prefix."""
-        token = ApiToken.from_dict({"name": "old-token", "token_hash": "hash"})
-        assert token.token_prefix == ""
-
-
 class TestApiTokenExpiry:
     """expires_at gates whether a token may authenticate; last_used_at tracks usage."""
 
@@ -146,3 +140,26 @@ class TestApiTokenExpiry:
         restored = ApiToken.from_dict({"name": "legacy", "token_hash": "h"})
         assert restored.expires_at is None
         assert restored.last_used_at is None
+
+
+class TestApiTokenLookup:
+    @pytest.mark.parametrize("has_prefix", [True, False])
+    def test_only_current_tokens_can_authenticate(self, has_prefix):
+        import mongomock
+        from seqsetup.repositories.api_token_repo import ApiTokenRepository
+
+        plaintext = ApiToken.generate_token()
+        hashed, prefix = ApiToken.hash_token(plaintext)
+        repo = ApiTokenRepository(mongomock.MongoClient()["tokens"])
+        token = ApiToken(name="client", token_hash=hashed,
+                         token_prefix=prefix if has_prefix else "")
+        repo.save(token)
+
+        authenticated = repo.verify_token(plaintext)
+
+        if has_prefix:
+            assert authenticated.id == token.id
+            assert repo.get_by_id(token.id).last_used_at is not None
+        else:
+            assert authenticated is None
+            assert repo.get_by_id(token.id).last_used_at is None

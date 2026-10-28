@@ -10,7 +10,6 @@ from .sequencing_run import (
     MiSeqI100Flowcell,
 )
 from .analysis import Analysis, AnalysisType, DRAGENPipeline
-from .test import Test
 from .application_profile import ApplicationProfile
 from .test_profile import TestProfile, ApplicationProfileReference
 from .profile_sync_config import ProfileSyncConfig
@@ -29,7 +28,6 @@ __all__ = [
     "Analysis",
     "AnalysisType",
     "DRAGENPipeline",
-    "Test",
     "ApplicationProfile",
     "TestProfile",
     "ApplicationProfileReference",

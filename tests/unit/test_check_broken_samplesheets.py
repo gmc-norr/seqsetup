@@ -54,7 +54,17 @@ def _FakeDb(runs, app_profiles=()):
     """mongomock database, so check_runs' real query and projection apply."""
     db = mongomock.MongoClient()["seqsetup"]
     if runs:
-        db["runs"].insert_many([dict(r) for r in runs])
+        from types import SimpleNamespace
+        from seqsetup.repositories.run_export_repo import RunExportRepository
+        from tests.export_seed import seed_stored_exports
+        ctx = SimpleNamespace(run_export_repo=RunExportRepository(db))
+        for run in runs:
+            doc = dict(run)
+            sheet = doc.pop("sheet")
+            doc["exports"] = (seed_stored_exports(ctx, doc["_id"],
+                samplesheet_v2=sheet, json="{}", validation_json="{}", validation_pdf=b"%PDF-1.4\n")
+                if sheet is not None else {})
+            db["runs"].insert_one(doc)
     if app_profiles:
         db["application_profiles"].insert_many([dict(p) for p in app_profiles])
     return db
@@ -66,7 +76,7 @@ def _run_doc(name, status, sheet, samples):
         "instrument_platform": "NovaSeq X Series",
         "run_name": name,
         "status": status,
-        "generated_samplesheet_v2": sheet,
+        "sheet": sheet,
         "samples": samples,
     }
 
@@ -231,15 +241,6 @@ class TestCheckRuns:
         assert "A1" in archived_part
         assert "no row for lane(s) 2" in ready_part
 
-    def test_legacy_complete_status_is_reported_as_archived(self):
-        # SequencingRun.from_dict loads the pre-rename status "complete" as
-        # ARCHIVED, and the API serves its saved sheet.
-        db = _FakeDb([
-            _run_doc("C1", "complete", OLD_SHEET, [{"sample_id": "S1", "lanes": [1]}]),
-        ])
-        report, broken = check_runs(db)
-        assert broken == 1
-        assert "C1" in report.split("ARCHIVED")[1]
 
     def test_ready_advice_warns_sheet_may_already_have_been_used(self):
         db = _FakeDb([
@@ -257,11 +258,11 @@ class TestCheckRuns:
         assert broken == 0
         assert "D1" not in report
 
-    def test_runs_without_saved_sheet_are_counted_not_flagged(self):
+    def test_runs_without_saved_sheet_are_reported_as_damaged(self):
         db = _FakeDb([_run_doc("R1", "ready", None, [])])
         report, broken = check_runs(db)
-        assert broken == 0
-        assert "1 run(s) have no saved v2 sheet" in report
+        assert broken == 1
+        assert "the run names no such file" in report
 
     def test_clean_runs_report_zero(self):
         clean = _sheet("Sample_ID,Lane,Index,Index2\nS1,1,ACGT,TTGG\n")

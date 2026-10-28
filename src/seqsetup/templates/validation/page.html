@@ -91,7 +91,7 @@
                own model fields — there is no path for raw user-controlled
                markup to reach this slot. If a future change passes
                user-controlled HTML through one of these dicts, this becomes
-               an XSS sink: switch to autoescape or `escape_html_attr` first. #}
+               an XSS sink: remove `|safe` and let Jinja autoescape it. #}
             <div x-show="activeTab === 'issues'">{{ issues_html|safe }}</div>
             <div x-show="activeTab === 'heatmaps'" x-cloak>{{ heatmaps_html|safe }}</div>
             <div x-show="activeTab === 'colorbalance'" x-cloak>{{ color_balance_html|safe }}</div>

@@ -490,11 +490,6 @@ class Sample:
         a document edited by hand, or written by a version before the rule,
         can carry one; the message names the field and the sample.
         """
-        # Handle backward compatibility: old 'lane' field -> new 'lanes' list
-        lanes = data.get("lanes", [])
-        if not lanes and data.get("lane") is not None:
-            lanes = [data["lane"]]
-
         override_cycles = data.get("override_cycles")
         if override_cycles is not None:
             try:
@@ -527,7 +522,7 @@ class Sample:
             test_id=data.get("test_id", ""),
             test_version=data.get("test_version", ""),
             worksheet_id=data.get("worksheet_id", ""),
-            lanes=lanes,
+            lanes=data.get("lanes", []),
             index_pair=IndexPair.from_dict(data["index_pair"]) if data.get("index_pair") else None,
             index1=Index.from_dict(data["index1"]) if data.get("index1") else None,
             index2=Index.from_dict(data["index2"]) if data.get("index2") else None,

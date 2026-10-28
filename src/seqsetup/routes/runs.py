@@ -41,7 +41,7 @@ from ..data.instruments import (
 )
 from ..models.instrument_definition import InstrumentRecordError
 from ..models.sequencing_run import (
-    InstrumentPlatform, LEGACY_EXPORT_FIELDS, RunCycles, RunStatus, SequencingRun,
+    InstrumentPlatform, RunCycles, RunStatus, SequencingRun,
 )
 from ..repositories.base import ConflictError
 from ..services.audit_log import audit
@@ -83,7 +83,6 @@ _FINGERPRINT_IGNORED_KEYS = (
     "updated_by",
     "_loaded_updated_at",
     "exports",
-    *LEGACY_EXPORT_FIELDS.values(),
     "samplesheet_v1_withheld",
     "sheet_targets",
 )
@@ -174,8 +173,8 @@ def _export_input_fingerprint(run: SequencingRun) -> str:
         exports are stale; refuse the transition with a clear message so the
         user can retry without an unexpected 409.
 
-    Stripping the export fields (the manifest and the legacy blobs, named
-    in _FINGERPRINT_IGNORED_KEYS) is what keeps the fingerprint about
+    Stripping the output fields named in _FINGERPRINT_IGNORED_KEYS keeps
+    the fingerprint about
     *inputs* — those fields are output of the very transition we're trying
     to commit, so including them would always fingerprint-differ.
     """
@@ -1187,10 +1186,6 @@ def update_status(
                 # never merged into one already there, so a Ready run names
                 # exactly the files this Mark Ready stored.
                 run.exports = new_exports
-                # A run marked Ready by this release carries no file in its
-                # own document; only a run stored before they moved out does.
-                for field_name in LEGACY_EXPORT_FIELDS.values():
-                    setattr(run, field_name, None)
                 # No v1 sheet when the checks that let the run through say it
                 # cannot carry their settings (spec 2026-10-05 group A3, §3).
                 run.samplesheet_v1_withheld = validation_result.v1_sheet_withheld
@@ -1217,8 +1212,6 @@ def update_status(
                 # archived runs are read-only snapshots whose exports must
                 # remain accessible via the API surface.
                 run.exports = {}
-                for field_name in LEGACY_EXPORT_FIELDS.values():
-                    setattr(run, field_name, None)
                 run.samplesheet_v1_withheld = ""
                 run.test_versions_used = []
                 run.sheet_targets = {}

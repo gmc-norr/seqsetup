@@ -1,21 +1,8 @@
-"""Reading a Ready run's export files — the one function every reader uses.
+"""Read and write immutable export files through a run's manifest.
 
-A Ready run serves exactly the bytes its checks passed (CLAUDE.md, Run state
-integrity). Mark Ready writes each file into its own record and keeps an id,
-a SHA-256 and a length for it in the run document's ``exports`` manifest.
-This module is the only place that turns that manifest back into bytes:
-
-  * A run with a manifest is served from it and from nothing else. The
-    function hashes the bytes it is about to hand back and compares them with
-    the manifest's hash and length -- it does not compare the record's own
-    sha256 and size fields, which a hand edit of the content leaves exactly
-    as they were. Anything that does not add up raises ``ExportDamaged``: the
-    legacy field is never read, and nothing is generated afresh.
-  * A run stored before the files moved out of the run document has no
-    manifest. It is served from the field it carries the file in, and the UI
-    keeps its live fallback for runs older than pre-generation.
-
-docs/design/2026-10-16-export-files-own-records-design.md
+Each file has its own record. Readers verify the bytes against the run's
+SHA-256 and length, refusing missing or damaged required files. Downloads
+never regenerate a file.
 """
 
 import hashlib
@@ -25,7 +12,7 @@ from typing import Optional, Union
 
 from bson import BSON
 
-from ..models.sequencing_run import EXPORT_KINDS, LEGACY_EXPORT_FIELDS
+from ..models.sequencing_run import EXPORT_KINDS
 from ..utils.clock import utcnow
 from .audit_log import audit
 from .samplesheet_v1_exporter import SampleSheetV1Exporter
@@ -92,8 +79,8 @@ class ExportFileNotStored(Exception):
 class ExportDamaged(Exception):
     """A run's manifest names a file that cannot be served as it was stored.
 
-    Answered with 500 and this message: the alternative -- serving a legacy
-    field or a fresh export -- would hand out bytes no check passed.
+    Answered with 500 and this message, so a download cannot hand out
+    replacement bytes no check passed.
     """
 
     def __init__(self, run_id: str, kind: str, why: str):
@@ -108,7 +95,7 @@ class ExportDamaged(Exception):
 
 
 def required_kinds(run) -> tuple:
-    """The kinds this run's manifest must name, if it has one."""
+    """The kinds this run's manifest must name."""
     kinds = list(_ALWAYS_REQUIRED)
     if (SampleSheetV1Exporter.supports(run.instrument_platform)
             and not run.samplesheet_v1_withheld):
@@ -123,23 +110,12 @@ def _damaged(run_id: str, kind: str, why: str, actor: str) -> ExportDamaged:
 
 
 def read_export(ctx, run, kind: str, *, actor: str = "") -> Optional[Union[str, bytes]]:
-    """The stored bytes of ``kind`` for ``run``, or None when it has none.
+    """Return the verified file; None only for a v1 sheet the run does not need.
 
-    None means "nothing is stored, legitimately": a run with no manifest that
-    never stored this file (the caller may generate one live, as the UI does
-    for runs older than pre-generation), or a v1 sheet this run was never
-    going to have. A manifest that should name the file but does not, or
-    bytes that are not the ones it names, raise ``ExportDamaged``.
+    Missing required files raise ExportDamaged, including an empty manifest.
     """
     if kind not in EXPORT_KINDS:
         raise ValueError(f"{kind!r} is not one of the export kinds {EXPORT_KINDS}")
-
-    if not run.exports:
-        # A run stored before the files moved out of the run document. An
-        # empty value there is "nothing stored", as every reader treated it
-        # before (each used ``stored or generate``): a 0-byte download reads
-        # as a file, not as an error (review 2, P3-1).
-        return getattr(run, LEGACY_EXPORT_FIELDS[kind]) or None
 
     entry = run.exports.get(kind)
     if entry is None:

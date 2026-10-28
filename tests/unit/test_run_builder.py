@@ -44,11 +44,6 @@ def _source_run(samples=None, analyses=None):
         no_lane_splitting=True,
         samples=samples or [],
         analyses=analyses or [],
-        generated_samplesheet_v2="STALE",
-        generated_samplesheet_v1="STALE",
-        generated_json="STALE",
-        generated_validation_json="STALE",
-        generated_validation_pdf=b"STALE",
         exports={"samplesheet_v2": {"id": "a" * 32, "sha256": "b" * 64, "size": 5}},
     )
 
@@ -65,14 +60,8 @@ class TestBuildDraftRunBasics:
         assert run.created_by == "alice" and run.updated_by == "alice"
         assert run._loaded_updated_at is None
         # The manifest of the source's files must be shed: a fresh Draft
-        # names no file (the design, 2026-10-16). A source stored before they
-        # moved out of the run document sheds all five blobs too.
+        # names no file (the design, 2026-10-16).
         assert run.exports == {}
-        assert run.generated_samplesheet_v2 is None
-        assert run.generated_samplesheet_v1 is None
-        assert run.generated_json is None
-        assert run.generated_validation_json is None
-        assert run.generated_validation_pdf is None
         assert run.run_name == "New"
 
     def test_config_copied_from_source(self):

@@ -27,14 +27,7 @@ class IndexKitRepository(BaseRepository[IndexKit]):
 
     def get_by_name_and_version(self, name: str, version: str) -> Optional[IndexKit]:
         """Get an index kit by name and version."""
-        kit_id = f"{name}:{version}"
-        doc = self.collection.find_one({"_id": kit_id})
-        if not doc:
-            # Fall back: match by name and version fields (handles legacy _id format)
-            doc = self.collection.find_one({"name": name, "version": version})
-        if doc:
-            return IndexKit.from_dict(doc)
-        return None
+        return self.get_by_id(f"{name}:{version}")
 
     def get_by_kit_id(self, kit_id: str) -> Optional[IndexKit]:
         """Get an index kit by its composite ID (name:version)."""
@@ -42,20 +35,12 @@ class IndexKitRepository(BaseRepository[IndexKit]):
 
     def exists(self, name: str, version: str) -> bool:
         """Check if a kit with the given name and version already exists."""
-        kit_id = f"{name}:{version}"
-        if self.collection.count_documents({"_id": kit_id}) > 0:
-            return True
-        # Fall back: match by name and version fields (handles legacy _id format)
-        return self.collection.count_documents({"name": name, "version": version}) > 0
+        return self.collection.count_documents({"_id": f"{name}:{version}"}) > 0
 
     def delete(self, name: str, version: str) -> bool:
         """Delete an index kit by name and version."""
         kit_id = f"{name}:{version}"
         result = self.collection.delete_one({"_id": kit_id})
-        if result.deleted_count > 0:
-            return True
-        # Fall back: match by name and version fields (handles legacy _id format)
-        result = self.collection.delete_one({"name": name, "version": version})
         return result.deleted_count > 0
 
     def find_kits_with_index_pair(self, pair_id: str) -> list[IndexKit]:

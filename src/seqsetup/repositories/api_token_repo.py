@@ -20,10 +20,6 @@ logger = logging.getLogger(__name__)
 # "right-prefix-but-wrong-token" (bcrypt run). Generated at import.
 _SENTINEL_HASH = bcrypt.hashpw(b"timing-sentinel-no-token", bcrypt.gensalt(rounds=12))
 
-# Cap on the legacy-fallback scan to prevent DoS via wrong-prefix probes
-# triggering O(N) bcrypt operations across every legacy token.
-_LEGACY_FALLBACK_SCAN_CAP = 50
-
 
 class ApiTokenRepository(BaseRepository[ApiToken]):
     """Repository for managing API tokens in MongoDB."""
@@ -55,8 +51,6 @@ class ApiTokenRepository(BaseRepository[ApiToken]):
         """Verify a plaintext token against stored hashes.
 
         - Uses token_prefix for fast filtering before expensive bcrypt comparison.
-        - Falls back to a CAPPED scan for legacy tokens without a prefix
-          (prevents DoS by O(N) bcrypt on wrong-prefix probes).
         - Rejects expired tokens.
         - Always runs at least one bcrypt op even on no-match to neutralise
           the timing side-channel between "no prefix match" and
@@ -68,19 +62,6 @@ class ApiTokenRepository(BaseRepository[ApiToken]):
 
         # Fast path: tokens whose prefix matches.
         for doc in self.collection.find({"token_prefix": prefix}):
-            token = ApiToken.from_dict(doc)
-            try:
-                did_bcrypt = True
-                if token.verify(plaintext) and not token.is_expired():
-                    self._touch_last_used(token)
-                    return token
-            except Exception:
-                continue
-
-        # Legacy fallback: tokens without a prefix. Capped to prevent
-        # wrong-prefix probes from triggering an unbounded bcrypt scan.
-        legacy_query = {"$or": [{"token_prefix": ""}, {"token_prefix": {"$exists": False}}]}
-        for doc in self.collection.find(legacy_query).limit(_LEGACY_FALLBACK_SCAN_CAP):
             token = ApiToken.from_dict(doc)
             try:
                 did_bcrypt = True

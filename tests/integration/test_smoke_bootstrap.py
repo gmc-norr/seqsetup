@@ -541,14 +541,10 @@ def test_new_run_wizard_step1_renders(logged_in_client, fresh_app):
     assert "wizard-progress" not in response.text
 
 
-def test_tests_page_renders(logged_in_client):
-    """GET /tests renders the tests-management page (empty-state default)."""
+def test_legacy_tests_page_is_retired(logged_in_client):
+    """Test profiles are available on /profiles; the old /tests page is gone."""
     response = logged_in_client.get("/tests")
-    assert response.status_code == 200
-    assert "Tests Management" in response.text
-    # The empty-state message — load-bearing assertion that the
-    # tests.html template (not the old FT path) is what renders.
-    assert "No tests configured yet" in response.text
+    assert response.status_code == 404
 
 
 def test_indexes_upload_rejects_standard_user(logged_in_standard_client):

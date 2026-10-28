@@ -295,7 +295,6 @@ class TestWhatTheCopyHolds:
         assert copy["state"] == "completed"
         assert copy["run"]["samples"] == []
         assert copy["run"]["exports"] == {}
-        assert (copy["run"]["generated_samplesheet_v2"], copy["run"]["generated_json"]) == (None, None)
 
 
 class TestNewRunTemplateDiscard:

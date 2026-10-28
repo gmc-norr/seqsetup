@@ -323,8 +323,7 @@ def create_api_app(ctx: AppContext) -> FastAPI:
     def served(run, kind: str, token):
         """The run's stored ``kind``, through the one reader
         (services/run_exports.py). A file that cannot be served as it was
-        stored answers 500 with the message naming it -- never a legacy
-        field, never a fresh export
+        stored answers 500 with the message naming it
         (docs/design/2026-10-16-export-files-own-records-design.md)."""
         try:
             return read_export(ctx, run, kind, actor=api_actor(token))
@@ -339,7 +338,7 @@ def create_api_app(ctx: AppContext) -> FastAPI:
             200: {"content": {"text/csv": {}}, "description": "SampleSheet v2 CSV"},
             401: {"model": ErrorResponse, "description": "Missing or invalid Bearer token"},
             403: {"model": ErrorResponse, "description": "Run not in ready or archived status"},
-            404: {"model": ErrorResponse, "description": "Run not found or sheet not generated"},
+            404: {"model": ErrorResponse, "description": "Run not found"},
             429: {"model": ErrorResponse, "description": "Rate limit exceeded"},
             500: {"model": ErrorResponse,
                   "description": "The stored file cannot be served as it was stored"},
@@ -352,8 +351,6 @@ def create_api_app(ctx: AppContext) -> FastAPI:
         run = ctx.run_repo.get_by_id(run_id)
         _check_run_access(run)
         content = served(run, "samplesheet_v2", token)
-        if not content:
-            raise HTTPException(status_code=404, detail="SampleSheet v2 not yet generated")
         audit("api.run.read", actor=api_actor(token), target=run_id, resource="samplesheet_v2")
         return Response(
             content=content,
@@ -404,7 +401,7 @@ def create_api_app(ctx: AppContext) -> FastAPI:
         responses={
             401: {"model": ErrorResponse, "description": "Missing or invalid Bearer token"},
             403: {"model": ErrorResponse, "description": "Run not in ready or archived status"},
-            404: {"model": ErrorResponse, "description": "Run not found or content not generated"},
+            404: {"model": ErrorResponse, "description": "Run not found"},
             429: {"model": ErrorResponse, "description": "Rate limit exceeded"},
             500: {"model": ErrorResponse,
                   "description": "The stored file cannot be served as it was stored"},
@@ -417,8 +414,6 @@ def create_api_app(ctx: AppContext) -> FastAPI:
         run = ctx.run_repo.get_by_id(run_id)
         _check_run_access(run)
         content = served(run, "json", token)
-        if not content:
-            raise HTTPException(status_code=404, detail="JSON metadata not yet generated")
         audit("api.run.read", actor=api_actor(token), target=run_id, resource="json")
         return Response(
             content=content,
@@ -432,7 +427,7 @@ def create_api_app(ctx: AppContext) -> FastAPI:
         responses={
             401: {"model": ErrorResponse, "description": "Missing or invalid Bearer token"},
             403: {"model": ErrorResponse, "description": "Run not in ready or archived status"},
-            404: {"model": ErrorResponse, "description": "Run not found or content not generated"},
+            404: {"model": ErrorResponse, "description": "Run not found"},
             429: {"model": ErrorResponse, "description": "Rate limit exceeded"},
             500: {"model": ErrorResponse,
                   "description": "The stored file cannot be served as it was stored"},
@@ -445,8 +440,6 @@ def create_api_app(ctx: AppContext) -> FastAPI:
         run = ctx.run_repo.get_by_id(run_id)
         _check_run_access(run)
         content = served(run, "validation_json", token)
-        if not content:
-            raise HTTPException(status_code=404, detail="Validation report not yet generated")
         audit("api.run.read", actor=api_actor(token), target=run_id, resource="validation_json")
         return Response(
             content=content,
@@ -461,7 +454,7 @@ def create_api_app(ctx: AppContext) -> FastAPI:
             200: {"content": {"application/pdf": {}}},
             401: {"model": ErrorResponse, "description": "Missing or invalid Bearer token"},
             403: {"model": ErrorResponse, "description": "Run not in ready or archived status"},
-            404: {"model": ErrorResponse, "description": "Run not found or content not generated"},
+            404: {"model": ErrorResponse, "description": "Run not found"},
             429: {"model": ErrorResponse, "description": "Rate limit exceeded"},
             500: {"model": ErrorResponse,
                   "description": "The stored file cannot be served as it was stored"},
@@ -474,8 +467,6 @@ def create_api_app(ctx: AppContext) -> FastAPI:
         run = ctx.run_repo.get_by_id(run_id)
         _check_run_access(run)
         content = served(run, "validation_pdf", token)
-        if not content:
-            raise HTTPException(status_code=404, detail="Validation PDF not yet generated")
         audit("api.run.read", actor=api_actor(token), target=run_id, resource="validation_pdf")
         return Response(
             content=content,

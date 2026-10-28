@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
-from .repositories import IndexKitRepository, RunRepository, TestRepository
+from .repositories import IndexKitRepository, RunRepository
 from .repositories.api_token_repo import ApiTokenRepository
 from .repositories.application_profile_repo import ApplicationProfileRepository
 from .repositories.auth_config_repo import AuthConfigRepository
@@ -43,7 +43,6 @@ class AppContext:
     # Core repositories (always required)
     run_repo: RunRepository
     index_kit_repo: IndexKitRepository
-    test_repo: TestRepository
     # A Ready run's export files. Required, not Optional: a reader that found
     # it missing would have nowhere else to go but the paths this change
     # exists to remove (docs/design/2026-10-16-export-files-own-records-design.md).

@@ -614,21 +614,33 @@ class TestRecordsThatCannotBeUsed:
         "export/samplesheet-v2", "export/samplesheet-v1", "export/validation-report",
         "export/validation-pdf", "export/json",
     ])
-    def test_the_live_exports_show_it(self, logged_in_client, fresh_app, path):
+    def test_stored_exports_survive_unusable_instrument_configuration(
+            self, logged_in_client, fresh_app, path):
         from .test_group_1c import _clean_run
+        from .conftest import seed_stored_exports
         _app, ctx, _db = fresh_app
-        # A Ready run from before exports were pre-generated: the export routes
-        # make them live.
-        platform = NOVASEQ_X if "v1" not in path else InstrumentPlatform.NOVASEQ_6000
-        run = _clean_run(ctx, "a2-unusable-export", platform=platform,
-                         flowcell="10B" if platform == NOVASEQ_X else "S4",
+        files = {
+            "samplesheet_v2": "[Header]\nFileFormatVersion,2\n",
+            "samplesheet_v1": "[Header]\nIEMFileVersion,4\n",
+            "json": '{"run_name": "Stored"}',
+            "validation_json": '{"errors": []}',
+            "validation_pdf": b"%PDF-1.4\n",
+        }
+        run = _clean_run(ctx, "a2-unusable-export",
+                         platform=InstrumentPlatform.NOVASEQ_6000, flowcell="S4",
                          status=RunStatus.READY)
+        run.exports = seed_stored_exports(ctx, run.id, **files)
+        ctx.run_repo.save(run)
         _store_old_format_record(ctx)
 
         resp = logged_in_client.get(f"/runs/{run.id}/{path}")
 
-        assert resp.status_code == 503
-        assert OLD_FORMAT_MESSAGE in html.unescape(resp.text)
+        kind = {"validation-report": "validation_json", "validation-pdf": "validation_pdf"}.get(
+            path.split("/")[-1], path.split("/")[-1].replace("-", "_"))
+        content = files[kind]
+        expected = content.encode("utf-8") if isinstance(content, str) else content
+        assert resp.status_code == 200
+        assert resp.content == expected
 
     def test_a_failure_while_exports_are_made_is_not_failed_to_generate(
             self, logged_in_client, fresh_app, monkeypatch):
@@ -745,7 +757,10 @@ class TestRecordsThatCannotBeUsed:
         from .test_group_1c import _clean_run
         _app, ctx, _db = fresh_app
         run = _clean_run(ctx, "a2-unusable-pregenerated", status=RunStatus.READY)
-        run.generated_samplesheet_v2 = "[Header]\nmade before\n"
+        from .conftest import seed_stored_exports
+        run.exports = seed_stored_exports(
+            ctx, run.id, samplesheet_v2="[Header]\nmade before\n",
+            json="{}", validation_json="{}", validation_pdf=b"%PDF-1.4\n")
         ctx.run_repo.save(run)
         hold_edit_lock(ctx, run.id)
         _store_old_format_record(ctx)

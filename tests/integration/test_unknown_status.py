@@ -17,7 +17,7 @@ docs/design/2026-10-17-unknown-platform-design.md): such a document is a
 damaged one. It cannot be opened, edited, marked Ready, archived or served
 until an administrator repairs it, and the dashboard names it.
 
-The legacy ``"complete"`` -> archived mapping stays: SeqSetup wrote it.
+Only draft, ready and archived are supported stored statuses.
 """
 
 import bson
@@ -97,16 +97,15 @@ class TestEveryReaderRefusesIt:
         assert ctx.run_repo.get_by_id("fine").status == RunStatus(status)
         assert RunListing.from_doc(db["runs"].find_one({"_id": "fine"})).status == RunStatus(status)
 
-    def test_the_legacy_complete_still_reads_as_archived(self, fresh_app):
-        """SeqSetup wrote "complete"; every run it ever wrote stores a status,
-        so only a document changed outside SeqSetup lacks one."""
+    def test_the_retired_complete_status_is_refused(self, fresh_app):
         _app, ctx, db = fresh_app
         _run(ctx, "old", status=RunStatus.ARCHIVED)
         _name_status(db, "old", "complete")
 
-        assert ctx.run_repo.get_by_id("old").status == RunStatus.ARCHIVED
-        assert RunListing.from_doc(db["runs"].find_one({"_id": "old"})).status == (
-            RunStatus.ARCHIVED)
+        with pytest.raises(ValueError, match="status"):
+            ctx.run_repo.get_by_id("old")
+        with pytest.raises(ValueError, match="status"):
+            RunListing.from_doc(db["runs"].find_one({"_id": "old"}))
 
 
 class TestTheRunIsNamedAndLeftAlone:

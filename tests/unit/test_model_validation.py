@@ -825,20 +825,6 @@ class TestSequencingRunFreeFormBounds:
         assert len(run.run_name) == 256
 
 
-class TestSequencingRunExportClearing:
-    """READY → DRAFT must clear pre-generated exports so a re-promotion
-    cannot adopt blobs from before the edit cycle. READY → ARCHIVED keeps
-    them — archived runs serve those bytes via the API."""
-
-    def test_ready_to_draft_clears_pregenerated_exports(self):
-        """End-to-end test via the routes layer lives in test_smoke_wizard;
-        this is the route-handler logic stripped to model-level prerequisites."""
-        # Smoke: ensure the model accepts the round-trip of cleared exports.
-        from seqsetup.models.sequencing_run import SequencingRun
-        r = SequencingRun()
-        r.generated_samplesheet_v2 = "fake"
-        r.generated_samplesheet_v2 = None
-        assert r.generated_samplesheet_v2 is None
 
 
 class TestMismatchLimitIsBclConvertRange:

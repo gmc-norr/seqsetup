@@ -259,7 +259,7 @@ Status Meaning
 200    Returns the SampleSheet v2 CSV (``Content-Type: text/csv``).
 401    Missing or invalid Bearer token.
 403    Run is a draft (not accessible via API).
-404    Run not found or sheet not generated.
+404    Run not found.
 429    Rate limit exceeded.
 500    The stored file cannot be served as stored (see below).
 ====== ============================================================
@@ -307,7 +307,7 @@ Status Meaning
 200    Returns the JSON metadata.
 401    Missing or invalid Bearer token.
 403    Run is a draft.
-404    Run not found or JSON not yet generated.
+404    Run not found.
 429    Rate limit exceeded.
 500    The stored file cannot be served as stored (see below).
 ====== ============================================================
@@ -329,7 +329,7 @@ Status Meaning
 200    Returns the validation report JSON.
 401    Missing or invalid Bearer token.
 403    Run is a draft.
-404    Run not found or validation report not yet generated.
+404    Run not found.
 429    Rate limit exceeded.
 500    The stored file cannot be served as stored (see below).
 ====== ============================================================
@@ -349,7 +349,7 @@ Status Meaning
 200    Returns the validation report PDF.
 401    Missing or invalid Bearer token.
 403    Run is a draft.
-404    Run not found or validation PDF not yet generated.
+404    Run not found.
 429    Rate limit exceeded.
 500    The stored file cannot be served as stored (see below).
 ====== ============================================================

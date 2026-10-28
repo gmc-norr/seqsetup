@@ -87,7 +87,7 @@ at all. Do not add a one-off ownership check to a single route.
 | Page-specific helpers are local includes inside the page directory | `wizard/_flowcell_select.html` |
 | Pages set `page_title` and `active_route` via `{% set %}` | `{% set page_title = "Dashboard" %}` |
 | Templates contain NO Python logic beyond filters/iteration | Route builds `kit_rows: list[dict]` → template loops |
-| Tailwind classes inline; only `static/css/input.css` has hand-written CSS | `<div class="p-4 rounded shadow border bg-white">` |
+| Tailwind classes inline; shared styles in `static/css/components.css` | `<div class="p-4 rounded shadow border bg-white">` |
 | HTMX attributes hyphenated (`hx-post`) | (FT-style underscores are gone) |
 | Page-level wrapper for HTMX re-target | `id="<page>-page"` (`#dashboard-page`) |
 | List row | `id="<resource>-<id>"` (`#user-row-jdoe`) |
@@ -103,16 +103,15 @@ at all. Do not add a one-off ownership check to a single route.
 
 ## Alpine patterns
 
-The four component files in `src/seqsetup/static/js/components/` are all
-registered and loaded by `_base.html`, but only two are instantiated by a
-template. Check with
-`grep -rn "toastStack\|indexDragZone\|sampleMultiSelect\|editLock" src/seqsetup/templates/`
-before copying one as a pattern.
+The two component files in `src/seqsetup/static/js/components/` are loaded
+by `_base.html` and instantiated by templates:
 
 - **toast_stack** — listens on `@toast.window`, renders a stack. **In use**: `_base.html` has `x-data="toastStack()"`.
 - **edit_lock** — the edit-lock heartbeat (rule 4 above): posts with a plain `fetch` and shows the server's message when the lock is gone. **In use**: `runs/_edit_lock_beat.html` has `x-data='editLock(...)'`.
-- **index_drag_zone** — drag-and-drop with server-side validation on drop. **No template instantiates it**: the drag-and-drop that ships is document-level `dragstart`/`dragover`/`drop` delegation in `static/js/app.js`, with `draggable` attributes on the wizard's index templates.
-- **sample_multi_select** — Set-based selection. **No template instantiates it** — its own file header says so; the sample table selects with plain checkboxes and `app.js`. Its `asJson()` is written for `hx-vals` or a hidden field, but no route decodes with the `json_list` validator in `forms/validators.py` (nothing outside its unit test uses that validator): the bulk handlers parse `sample_ids` with `_parse_sample_ids` in `routes/samples.py`.
+
+Sample selection, bulk actions and index drag-and-drop use plain checkboxes
+and document-level event delegation in `static/js/app.js`. The bulk handlers
+parse `sample_ids` with `_parse_sample_ids` in `routes/samples.py`.
 
 ## Form-validation reject-vs-clamp policy
 
@@ -138,6 +137,18 @@ Each form model picks per field. Switching a field clamp→reject is a deliberat
   `tailwindcss` and `components.css`.
 - Output `static/css/app.css` is gitignored; built by `pixi run css`.
 - `pixi run serve` builds CSS first (Phase 0 wiring).
+
+## Stored data
+
+Runs use `draft`, `ready` or `archived` status, and samples store a `lanes`
+list. Exports live in immutable file records referenced by the run's
+manifest; downloads verify the stored bytes and never generate replacements.
+A missing required file, including an empty manifest on a Ready run, is
+reported as damaged. API tokens use their stored prefix for lookup, and
+index-kit document IDs are `name:version`.
+
+There are no deployed older schemas to migrate. Keep one storage format in
+application code and seed that same format in tests.
 
 ## Testing
 

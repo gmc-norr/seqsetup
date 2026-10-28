@@ -15,7 +15,7 @@ def _run_dict(**over):
         "barcode_mismatches_index1": 1, "barcode_mismatches_index2": 1,
         "adapter_behavior": "trim", "create_fastq_for_index_reads": False,
         "no_lane_splitting": False, "samples": [], "analyses": [],
-        "generated_samplesheet_v2": None, "generated_json": None,
+        "exports": {},
     }
     base.update(over)
     return base
@@ -47,12 +47,9 @@ class TestConfigDiff:
         assert {"field": "status", "before": "draft", "after": "ready"} in fc
 
     def test_ignored_keys_excluded(self):
-        # Every volatile/ignored key changes -> still no diff. Exercises all
-        # five generated_* blobs so removing any from the denylist would fail.
+        # Output references and touch metadata do not change the run's inputs.
         after = _run_dict(updated_at="2026-06-11T11:00:00", updated_by="alice",
-                          wizard_step=3, generated_samplesheet_v2="SHEET",
-                          generated_samplesheet_v1="V1", generated_json="J",
-                          generated_validation_json="VJ", generated_validation_pdf="PDF")
+                          wizard_step=3, exports={"json": {"id": "file-id"}})
         fc, sc = diff_run(_run_dict(), after)
         assert fc == [] and sc == []
 

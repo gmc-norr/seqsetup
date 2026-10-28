@@ -104,8 +104,8 @@ class TestTheReadyManifestNamesExactlyWhatWasJustWritten:
         assert mark_ready(logged_in_client, run_id, ORIGIN).status_code == 200
 
         doc = ctx.run_repo.collection.find_one({"_id": run_id})
-        assert doc["generated_samplesheet_v2"] is None, "a stale blob survived Mark Ready"
-        assert doc["generated_json"] is None
+        assert "generated_samplesheet_v2" not in doc, "a stale blob survived Mark Ready"
+        assert "generated_json" not in doc
         resp = logged_in_client.get(f"/runs/{run_id}/export/samplesheet-v2")
         assert resp.status_code == 200 and "STALE-BLOB" not in resp.text
 
@@ -164,7 +164,6 @@ class TestArchived:
         from seqsetup.repositories.run_export_repo import RunExportRepository
         from seqsetup.repositories.run_repo import RunRepository
         other = AppContext(run_repo=RunRepository(db), index_kit_repo=ctx.index_kit_repo,
-                           test_repo=ctx.test_repo,
                            run_export_repo=RunExportRepository(db))
 
         run = other.run_repo.get_by_id(run_id)

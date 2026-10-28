@@ -14,7 +14,6 @@ from clamp->reject is a deliberate semantic change documented in the
 commit message that introduces it.
 """
 
-import json
 from typing import Callable
 
 from ..models.index import VALID_DNA_RE
@@ -63,27 +62,3 @@ def dna_upper_or_reject(value: object) -> str:
     if not VALID_DNA_RE.match(s):
         raise ValueError("DNA sequence must contain only A, C, G, T, N")
     return s
-
-
-def json_list(item_type: type = str) -> Callable[[object], list]:
-    """Decode a JSON-string form field into a list.
-
-    Used by the Alpine multi-select pattern (Section 4 of the design
-    spec) -- bulk-action HTMX forms send the selected IDs as
-    ``JSON.stringify([...])`` inside ``hx-vals`` because form-encoding
-    is text, not structured. Pydantic won't parse the JSON
-    automatically.
-    """
-    def _v(value: object) -> list:
-        if isinstance(value, list):
-            return value
-        if isinstance(value, str):
-            try:
-                parsed = json.loads(value)
-            except json.JSONDecodeError as e:
-                raise ValueError("expected a JSON array") from e
-            if not isinstance(parsed, list):
-                raise ValueError("expected a JSON array")
-            return parsed
-        raise ValueError("expected a JSON array or list")
-    return _v

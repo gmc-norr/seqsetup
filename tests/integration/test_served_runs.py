@@ -235,9 +235,10 @@ class TestOneRunsFiles:
 
         for resource in RESOURCES:
             api = client.get(f"/api/runs/{run_id}/{resource}", headers={"Authorization": f"Bearer {token}"})
-            assert api.status_code == 404
+            expected_status = 404 if resource == "samplesheet-v1" else 500
+            assert api.status_code == expected_status
             section = _section(page, resource)
-            assert f"404: {api.json()['detail']}" in html.unescape(section)
+            assert f"{expected_status}: {api.json()['detail']}" in html.unescape(section)
             assert _shown_text(section) is None
             assert "/export/" not in section
 

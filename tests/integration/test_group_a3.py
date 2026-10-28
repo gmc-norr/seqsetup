@@ -465,19 +465,17 @@ class TestNoV1SheetWhenItCannotCarryTheSettings:
     def test_the_stored_reason_is_shown_whatever_is_true_now(self, logged_in_client, fresh_app):
         _app, ctx, _db = fresh_app
         run = _miseq_draft(ctx, "a3-v1-stored", status=RunStatus.READY,
-                           generated_samplesheet_v2="[Header]\n", samplesheet_v1_withheld="X")
+                           samplesheet_v1_withheld="X")
         resp = logged_in_client.get(f"/runs/{run.id}/export/samplesheet-v1")
         assert resp.status_code == 409 and resp.text == "No v1 sheet for this run: X."
 
-    def test_a_run_from_before_stored_exports_gets_a_sheet_only_without_a_reason(
+    def test_a_ready_run_without_stored_exports_is_refused(
             self, logged_in_client, fresh_app):
         _app, ctx, _db = fresh_app
         plain = _miseq_draft(ctx, "a3-v1-old", status=RunStatus.READY)
         resp = logged_in_client.get(f"/runs/{plain.id}/export/samplesheet-v1")
-        assert resp.status_code == 200 and "[Data]" in resp.text
-        own = _miseq_draft(ctx, "a3-v1-old-own", mismatch_index1=0, status=RunStatus.READY)
-        resp = logged_in_client.get(f"/runs/{own.id}/export/samplesheet-v1")
-        assert resp.status_code == 409 and resp.text == f"No v1 sheet for this run: {V1_REASON}."
+        assert resp.status_code == 500
+        assert "the run names no such file" in resp.text
 
     def test_it_is_left_out_of_the_fingerprint_and_the_change_history(self):
         from seqsetup.routes.runs import _FINGERPRINT_IGNORED_KEYS

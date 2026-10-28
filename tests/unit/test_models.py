@@ -1,6 +1,5 @@
 """Tests for data models."""
 
-import base64
 from datetime import datetime
 
 import pytest
@@ -379,23 +378,13 @@ class TestSample:
         assert restored.index2.sequence == "TTGGCCAA"
         assert restored.index_kit_name == "Nextera XT"
 
-    def test_sample_from_dict_backward_compat_lane_to_lanes(self):
-        """Test that old 'lane' field is migrated to 'lanes' list."""
-        data = {
-            "id": "test-id",
-            "sample_id": "S1",
-            "lane": 3,
-        }
-        restored = Sample.from_dict(data)
-        assert restored.lanes == [3]
 
-    def test_sample_from_dict_lanes_takes_precedence_over_lane(self):
-        """When both 'lanes' and 'lane' are present, 'lanes' wins."""
+    def test_sample_from_dict_reads_lanes(self):
+        """The stored lanes list is preserved."""
         data = {
             "id": "test-id",
             "sample_id": "S1",
             "lanes": [1, 2],
-            "lane": 3,
         }
         restored = Sample.from_dict(data)
         assert restored.lanes == [1, 2]
@@ -433,20 +422,6 @@ class TestSequencingRun:
         sample_run.add_sample(Sample(sample_id="NoIndex"))
         assert not sample_run.all_samples_have_indexes
 
-    def test_to_dict_generated_fields(self, sample_run):
-        """Test that generated export fields serialize correctly."""
-        sample_run.generated_samplesheet_v2 = "v2 content"
-        sample_run.generated_samplesheet_v1 = "v1 content"
-        sample_run.generated_json = '{"key": "value"}'
-        sample_run.generated_validation_json = '{"errors": []}'
-        sample_run.generated_validation_pdf = b"%PDF-test"
-
-        d = sample_run.to_dict()
-        assert d["generated_samplesheet_v2"] == "v2 content"
-        assert d["generated_samplesheet_v1"] == "v1 content"
-        assert d["generated_json"] == '{"key": "value"}'
-        assert d["generated_validation_json"] == '{"errors": []}'
-        assert d["generated_validation_pdf"] == base64.b64encode(b"%PDF-test").decode("ascii")
 
 
 class TestSampleIndexMutations:
@@ -537,67 +512,19 @@ class TestSampleIndexMutations:
         with pytest.raises(ValueError, match="not found"):
             run.assign_index_pair_to_sample("nonexistent-id", self._make_index_pair())
 
-    def test_to_dict_generated_fields_none(self, sample_run):
-        """Test that None generated fields serialize as None."""
-        d = sample_run.to_dict()
-        assert d["generated_samplesheet_v2"] is None
-        assert d["generated_samplesheet_v1"] is None
-        assert d["generated_json"] is None
-        assert d["generated_validation_json"] is None
-        assert d["generated_validation_pdf"] is None
 
-    def test_from_dict_generated_fields(self):
-        """Test that generated export fields deserialize correctly."""
-        pdf_bytes = b"%PDF-test-content"
-        data = {
-            "id": "test-id",
-            "instrument_platform": "NovaSeq X Series",
-            "status": "draft",
-            "run_name": "Test",
-            "generated_samplesheet_v2": "v2 content",
-            "generated_samplesheet_v1": "v1 content",
-            "generated_json": '{"key": "value"}',
-            "generated_validation_json": '{"errors": []}',
-            "generated_validation_pdf": base64.b64encode(pdf_bytes).decode("ascii"),
-        }
-        run = SequencingRun.from_dict(data)
-        assert run.generated_samplesheet_v2 == "v2 content"
-        assert run.generated_samplesheet_v1 == "v1 content"
-        assert run.generated_json == '{"key": "value"}'
-        assert run.generated_validation_json == '{"errors": []}'
-        assert run.generated_validation_pdf == pdf_bytes
 
-    def test_from_dict_generated_fields_backward_compat(self):
-        """Test that old generated_samplesheet field name still works."""
-        data = {
-            "id": "test-id",
-            "instrument_platform": "NovaSeq X Series",
-            "status": "draft",
-            "run_name": "Test",
-            "generated_samplesheet": "old v2 content",  # Old field name
-        }
-        run = SequencingRun.from_dict(data)
-        assert run.generated_samplesheet_v2 == "old v2 content"
 
-    def test_from_dict_generated_fields_missing(self):
-        """Test from_dict when generated fields are absent (old data)."""
-        data = {"id": "test-id", "status": "draft", "instrument_platform": "NovaSeq X Series"}
-        run = SequencingRun.from_dict(data)
-        assert run.generated_samplesheet_v2 is None
-        assert run.generated_samplesheet_v1 is None
-        assert run.generated_validation_pdf is None
 
     def test_roundtrip_to_from_dict(self, sample_run):
         """Test serialization roundtrip preserves data."""
-        sample_run.generated_samplesheet_v1 = "v1 data"
-        sample_run.generated_validation_pdf = b"pdf-bytes"
+        sample_run.exports = {"samplesheet_v2": {"id": "a" * 32, "sha256": "b" * 64, "size": 12}}
 
         d = sample_run.to_dict()
         restored = SequencingRun.from_dict(d)
 
         assert restored.run_name == sample_run.run_name
-        assert restored.generated_samplesheet_v1 == "v1 data"
-        assert restored.generated_validation_pdf == b"pdf-bytes"
+        assert restored.exports == sample_run.exports
         assert restored.instrument_platform == sample_run.instrument_platform
         assert len(restored.samples) == len(sample_run.samples)
 
@@ -717,11 +644,6 @@ class TestSampleIndexMutations:
 
     # --- from_dict backward compatibility ---
 
-    def test_from_dict_complete_status_mapped_to_archived(self):
-        """Old 'complete' status is migrated to 'archived'."""
-        data = {"id": "test-id", "instrument_platform": "NovaSeq X Series", "status": "complete"}
-        run = SequencingRun.from_dict(data)
-        assert run.status == RunStatus.ARCHIVED
 
     def test_from_dict_refuses_an_unknown_status(self):
         """An unknown status string is refused, not read as DRAFT. Reading it
@@ -741,10 +663,6 @@ class TestSampleIndexMutations:
         with pytest.raises(ValueError, match="status this release does not know"):
             SequencingRun.from_dict(data)
 
-    def test_from_dict_still_reads_the_legacy_complete(self):
-        data = {"id": "test-id", "instrument_platform": "NovaSeq X Series",
-                "status": "complete"}
-        assert SequencingRun.from_dict(data).status == RunStatus.ARCHIVED
 
     def test_from_dict_refuses_an_unknown_platform(self):
         """An unknown instrument_platform is refused, not read as NovaSeq X:

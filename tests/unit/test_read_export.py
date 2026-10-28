@@ -2,10 +2,9 @@
 through.
 
 A Ready run must serve exactly the bytes its checks passed. So the manifest
-is the only source for a run that has one: the function hashes the bytes it
+is the only source: the function hashes the bytes it
 is about to hand back, and refuses rather than serve anything else — never
-the legacy field, never a fresh export. A run stored before the files moved
-out of the run document keeps being served from the field it carries them in
+a fresh export. Missing required files are refused, including an empty manifest
 (docs/design/2026-10-16-export-files-own-records-design.md).
 """
 
@@ -69,6 +68,11 @@ def _ready_run(**kw) -> SequencingRun:
 
 
 class TestAManifestIsTheOnlySource:
+
+    @pytest.mark.parametrize("kind", TEXTS)
+    def test_an_empty_manifest_refuses_every_required_file(self, ctx, kind):
+        with pytest.raises(ExportDamaged):
+            read_export(ctx, _ready_run(), kind)
 
     def test_each_kind_comes_back_byte_for_byte(self, ctx):
         run = _ready_run()
@@ -168,12 +172,6 @@ class TestAManifestIsTheOnlySource:
         _store(ctx, run, {k: v for k, v in TEXTS.items() if k != "samplesheet_v1"})
         assert read_export(ctx, run, "samplesheet_v1") is None
 
-    def test_the_legacy_field_is_never_read(self, ctx):
-        run = _ready_run()
-        _store(ctx, run, {k: v for k, v in TEXTS.items() if k != "json"})
-        run.generated_json = '{"from": "the old field"}'
-        with pytest.raises(ExportDamaged):
-            read_export(ctx, run, "json")
 
     def test_a_damaged_file_is_audited(self, ctx, monkeypatch):
         rows = []
@@ -190,34 +188,6 @@ class TestAManifestIsTheOnlySource:
         assert rows[0][1]["actor"] == "someone"
 
 
-class TestARunStoredBeforeTheFilesMovedOut:
-
-    def test_each_legacy_field_is_served(self, ctx):
-        run = _ready_run()
-        run.generated_samplesheet_v2 = V2
-        run.generated_samplesheet_v1 = V1
-        run.generated_json = JSON
-        run.generated_validation_json = VAL_JSON
-        run.generated_validation_pdf = PDF
-        for kind, content in TEXTS.items():
-            assert read_export(ctx, run, kind) == content
-
-    def test_a_kind_it_never_stored_gives_none_so_the_caller_can_decide(self, ctx):
-        run = _ready_run()
-        assert read_export(ctx, run, "samplesheet_v2") is None
-
-    def test_a_field_holding_an_empty_file_counts_as_nothing_stored(self, ctx):
-        """As the readers treated it before the files moved out: each used
-        ``stored or generate``, so an empty stored value fell through to a
-        live export. A 0-byte Sample Sheet download reads as a file, not as
-        an error -- a lab would load it into bcl2fastq and get no samples
-        (review 2, P3-1)."""
-        run = _ready_run()
-        run.generated_json = ""
-        run.generated_samplesheet_v1 = ""
-        run.generated_validation_json = ""
-        for kind in ("json", "samplesheet_v1", "validation_json"):
-            assert read_export(ctx, run, kind) is None, kind
 
 
 class TestTheKindMustBeOneOfTheFive:

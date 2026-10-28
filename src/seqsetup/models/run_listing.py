@@ -104,8 +104,7 @@ class RunListing:
         """Build a row from a projected document.
 
         Reads every field exactly as ``SequencingRun.from_dict`` reads it —
-        the legacy ``"complete"`` status, the refusal of an unknown status or
-        instrument, the timestamps — so a listing never disagrees with the
+        the status, instrument and timestamps — so a listing agrees with the
         page it links to.
         """
         run_id = doc.get("_id") or doc["id"]

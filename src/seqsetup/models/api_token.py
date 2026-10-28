@@ -30,7 +30,7 @@ class ApiToken:
     token_prefix: str = ""  # First 8 chars of plaintext for fast lookup
     created_by: str = ""
     created_at: datetime = field(default_factory=utcnow)
-    expires_at: Optional[datetime] = None  # None = never expires (legacy)
+    expires_at: Optional[datetime] = None  # None = never expires
     last_used_at: Optional[datetime] = None  # Set on each successful verify
 
     def is_expired(self, now: Optional[datetime] = None) -> bool:

@@ -1,11 +1,8 @@
 """Pure field-level diff of two SequencingRun.to_dict() snapshots.
 
 Produces (field_changes, sample_changes) for the change-history feature.
-No DB — the one model import is the names of the export fields, so this
-denylist and the model cannot drift apart.
+No database or model dependencies.
 """
-
-from ..models.sequencing_run import LEGACY_EXPORT_FIELDS
 
 # Top-level run keys excluded from the config diff: volatile outputs, per-touch
 # metadata, the optimistic-lock token, transient UI state, the doc id, and
@@ -14,7 +11,7 @@ from ..models.sequencing_run import LEGACY_EXPORT_FIELDS
 RUN_DIFF_IGNORED_KEYS = {
     "_id", "id", "samples",
     "updated_at", "updated_by", "_loaded_updated_at", "wizard_step",
-    "exports", *LEGACY_EXPORT_FIELDS.values(), "samplesheet_v1_withheld",
+    "exports", "samplesheet_v1_withheld",
     "test_versions_used", "sheet_targets",
     # Follows status, whose change is already recorded (spec 2026-09-28 group 2a).
     "was_ready",

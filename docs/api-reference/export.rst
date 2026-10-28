@@ -47,7 +47,7 @@ Status Meaning
 403    Run is a draft (exports are only available for ready or
        archived runs).
 404    Run not found.
-500    Error generating the SampleSheet.
+500    The stored file is missing or damaged.
 503    The synced instrument settings cannot be used; the
        message names the config sync to run.
 ====== ============================================================
@@ -90,7 +90,7 @@ Status Meaning
 403    Run is a draft (exports are only available for ready or
        archived runs).
 404    Run not found.
-500    Error generating the SampleSheet.
+500    The stored file is missing or damaged.
 503    The synced instrument settings cannot be used; the
        message names the config sync to run.
 ====== ============================================================
@@ -111,7 +111,7 @@ Status Meaning
 403    Run is a draft (exports are only available for ready or
        archived runs).
 404    Run not found.
-500    Error generating the JSON export.
+500    The stored file is missing or damaged.
 503    The synced instrument settings cannot be used; the
        message names the config sync to run.
 ====== ============================================================
@@ -223,15 +223,9 @@ reads (see :doc:`/admin-guide/profiles`), so the key still holds what BCL
 Convert reads for that sample. A sample with an i5 and a profile without an
 ``Index2`` column is refused outright.
 
-A run marked Ready before these two keys existed keeps the export stored
-for it, which has neither key. The API serves that stored export and
-nothing else, and the download route falls back to generating one live only
-for a run that has none stored at all. Archiving keeps the stored export
-and Archived is terminal, so that shape stays for good; returning the run
-to Draft discards the stored export, and marking the run Ready again writes
-a new one with both keys. A consumer should therefore test that
-``samplesheet_index2`` is present rather than read a missing key as "this
-sample has no i5".
+Downloads serve the JSON written when the run was marked Ready. Returning
+it to Draft clears its export manifest; marking it Ready again writes a new
+set of files. Archiving preserves the existing files.
 
 The JSON export includes information not representable in the SampleSheet
 v2 format, such as sample names, projects, descriptions, and free-form
@@ -247,17 +241,10 @@ Those two differ when the number comes from the application profile's
 ``test_versions_used`` -- the exact test versions its checks passed -- and
 ``i5_workflow``.
 
-Like ``samplesheet_index2``, the two ``samplesheet_barcode_mismatches_*``
-keys are ``null`` when SeqSetup cannot say what the sheet would write:
-
-* the sample has no such index, so the sheet's cell is ``na`` rather than a
-  number -- the sample may still carry a number of its own, which the first
-  pair reports and the sheet ignores; or
-* the run was exported live, because it was created before exports were
-  pre-generated, so there is no sheet plan to read.
-
-Test that the key is **present** rather than reading a missing key as a
-value.
+The two ``samplesheet_barcode_mismatches_*`` keys are ``null`` when the
+sample has no corresponding index, so the sheet's cell is ``na`` rather
+than a number. The sample may still carry a number of its own, which the
+first pair reports and the sheet ignores.
 
 The export still carries no user or timestamp tracking for the run -- who
 created or last changed it, and when. Those are in the audit trail, not
@@ -281,7 +268,7 @@ Status Meaning
 403    Run is a draft (exports are only available for ready or
        archived runs).
 404    Run not found.
-500    Error generating the validation report.
+500    The stored file is missing or damaged.
 503    The synced instrument settings cannot be used; the
        message names the config sync to run.
 ====== ============================================================
@@ -302,7 +289,7 @@ Status Meaning
 403    Run is a draft (exports are only available for ready or
        archived runs).
 404    Run not found.
-500    Error generating the validation PDF.
+500    The stored file is missing or damaged.
 503    The synced instrument settings cannot be used; the
        message names the config sync to run.
 ====== ============================================================

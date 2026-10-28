@@ -1,8 +1,4 @@
-"""Wizard routes for creating new runs and adding samples.
-
-APIRouter-style; all handlers render Jinja2 templates under
-``templates/wizard/`` and ``templates/tests.html``.
-"""
+"""Wizard routes for creating and setting up runs."""
 
 from fastapi import APIRouter, Depends, Request
 from starlette.responses import RedirectResponse, Response
@@ -111,13 +107,3 @@ def wizard_step1(
         "unreadable_template_ids": unreadable_templates,
         "templates": templates,
     })
-
-
-@router.get("/tests")
-def tests_page(
-    request: Request,
-    ctx: AppContext = Depends(get_ctx),
-) -> Response:
-    """GET /tests — tests management page."""
-    tests = ctx.test_repo.list_all()
-    return render(request, "tests.html", {"tests": tests})

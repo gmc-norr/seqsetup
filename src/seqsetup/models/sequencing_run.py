@@ -1,6 +1,5 @@
 """Sequencing run configuration models."""
 
-import base64
 import os
 import re
 from dataclasses import dataclass, field
@@ -50,21 +49,6 @@ def checked_i5_workflow(value) -> str:
 EXPORT_KINDS = (
     "samplesheet_v2", "samplesheet_v1", "json", "validation_json", "validation_pdf",
 )
-# The field a run stored before that change carries each file in. Mark Ready
-# never writes one; only read_export and the clearing on Return to Draft
-# touch them (tests/unit/test_no_legacy_export_reads.py).
-LEGACY_EXPORT_FIELDS = {
-    "samplesheet_v2": "generated_samplesheet_v2",
-    "samplesheet_v1": "generated_samplesheet_v1",
-    "json": "generated_json",
-    "validation_json": "generated_validation_json",
-    "validation_pdf": "generated_validation_pdf",
-}
-# What the v2 sheet's field was called before it was renamed; from_dict
-# still reads it, and so does the operator's tool (tools/
-# check_broken_samplesheets.py), which must not spell it itself -- see
-# tests/unit/test_no_legacy_export_reads.py.
-LEGACY_EXPORT_V2_ALIAS = "generated_samplesheet"
 _EXPORT_ENTRY_KEYS = {"id", "sha256", "size"}
 _HEX32 = re.compile(r"\A[0-9a-f]{32}\Z")
 _HEX64 = re.compile(r"\A[0-9a-f]{64}\Z")
@@ -174,15 +158,10 @@ def stored_status(data: dict, what: str) -> "RunStatus":
     document is then unreadable until an administrator repairs it, and the
     lists name it (design note
     docs/design/2026-10-18-unknown-status-design.md).
-
-    ``"complete"`` is the status an early release wrote for an archived run
-    and still reads as ARCHIVED. Every version of ``to_dict`` in this
-    repository's history writes the field, so only a document changed
-    outside SeqSetup lacks it.
     """
     raw = data.get("status")
     try:
-        return RunStatus("archived" if raw == "complete" else raw)
+        return RunStatus(raw)
     except ValueError:
         raise ValueError(
             f"{what} names a status this release does not know: {raw!r}. "
@@ -324,34 +303,10 @@ class SequencingRun:
 
     # The files Mark Ready wrote, each in its own record: kind ->
     # {"id", "sha256", "size"} (repositories/run_export_repo.py,
-    # services/run_exports.py). Empty on a Draft, and on a run stored before
-    # the files moved out of this document. Only ever assigned whole;
+    # services/run_exports.py). Empty on a Draft. Only ever assigned whole;
     # checked_exports keeps it read-only.
     exports: Mapping = field(default_factory=dict)  # checked_exports on every assignment
 
-    # The files of a run stored before they moved into their own records
-    # (repositories/run_export_repo.py). A run marked Ready by this release
-    # sets all five to None and carries the manifest above instead; these
-    # fields are read by read_export alone, for a run that has no manifest.
-    #
-    # Encryption-at-rest note (audit M3)
-    # ----------------------------------
-    # These fields, and the records in ``run_exports`` that replaced them,
-    # may contain sample identifiers and other clinical metadata once a run
-    # is approved. They are stored plaintext in MongoDB. For deployments
-    # that need protection against backup or storage-level disclosure,
-    # encrypt at the *storage* layer:
-    #   - MongoDB's built-in encryption-at-rest (Enterprise) or
-    #     client-side field-level encryption (CSFLE), or
-    #   - Encrypted block storage on the host running mongod.
-    # Application-level wrapping of these fields would multiply the
-    # key-management surface for negligible additional benefit and is
-    # intentionally not done here.
-    generated_samplesheet_v2: Optional[str] = None
-    generated_samplesheet_v1: Optional[str] = None
-    generated_json: Optional[str] = None
-    generated_validation_json: Optional[str] = None
-    generated_validation_pdf: Optional[bytes] = None  # PDF bytes, base64-encoded in MongoDB
     # Why Mark Ready made no v1 sheet, when one could not carry the settings
     # the checks used; "" otherwise (spec 2026-10-05 group A3, §3). Stored
     # and cleared with the generated exports.
@@ -534,17 +489,9 @@ class SequencingRun:
             "samples": [s.to_dict() for s in self.samples],
             "analyses": [a.to_dict() for a in self.analyses],
             "exports": {k: dict(v) for k, v in self.exports.items()},
-            "generated_samplesheet_v2": self.generated_samplesheet_v2,
-            "generated_samplesheet_v1": self.generated_samplesheet_v1,
             "samplesheet_v1_withheld": self.samplesheet_v1_withheld,
             "test_versions_used": [dict(used) for used in self.test_versions_used],
             "sheet_targets": {k: dict(v) if v else v for k, v in self.sheet_targets.items()},
-            "generated_json": self.generated_json,
-            "generated_validation_json": self.generated_validation_json,
-            "generated_validation_pdf": (
-                base64.b64encode(self.generated_validation_pdf).decode("ascii")
-                if self.generated_validation_pdf else None
-            ),
         }
 
     @classmethod
@@ -597,18 +544,9 @@ class SequencingRun:
             samples=[Sample.from_dict(s) for s in data.get("samples", [])],
             analyses=[Analysis.from_dict(a) for a in data.get("analyses", [])],
             exports=data.get("exports") or {},
-            generated_samplesheet_v2=(data.get("generated_samplesheet_v2")
-                                      or data.get(LEGACY_EXPORT_V2_ALIAS)),
-            generated_samplesheet_v1=data.get("generated_samplesheet_v1"),
             samplesheet_v1_withheld=data.get("samplesheet_v1_withheld") or "",
             test_versions_used=list(data.get("test_versions_used") or []),
             sheet_targets=dict(data.get("sheet_targets") or {}),
-            generated_json=data.get("generated_json"),
-            generated_validation_json=data.get("generated_validation_json"),
-            generated_validation_pdf=(
-                base64.b64decode(data["generated_validation_pdf"])
-                if data.get("generated_validation_pdf") else None
-            ),
             # Snapshot the load-time updated_at so optimistic-locked saves
             # can detect concurrent edits (see RunRepository.save).
             _loaded_updated_at=updated_at,

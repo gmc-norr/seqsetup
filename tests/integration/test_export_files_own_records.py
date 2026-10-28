@@ -114,7 +114,7 @@ class TestMarkReadyWritesTheFilesIntoTheirOwnRecords:
         for key in ("generated_samplesheet_v2", "generated_samplesheet_v1",
                     "generated_json", "generated_validation_json",
                     "generated_validation_pdf"):
-            assert doc[key] is None, key
+            assert key not in doc, key
 
     def test_each_record_holds_the_bytes_that_exporter_returned(
             self, logged_in_client, fresh_app, monkeypatch):
