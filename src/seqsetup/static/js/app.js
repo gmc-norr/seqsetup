@@ -11,6 +11,7 @@ function handleIndexClick(event, indexId, indexType) {
     // Find the draggable element (works with inline onclick handlers)
     const element = event.target.closest('.draggable-index, .draggable-index-compact');
     if (!element) return;
+    keepOnlyTheSelectionShown();
 
     // kit_id: every version of a kit has the same index ids, so the server
     // needs the chip's kit to know which version's sequences to assign.
@@ -91,6 +92,27 @@ function updateSelectionCount() {
     }
 }
 
+// The selection a drag, a key or a Shift-click works from is the chips the
+// page shows selected. An answer that redraws the chips takes their
+// highlight away, so the remembered selection is cut to the chips that
+// still show it: chips selected while a multi-drop's answer was on its way
+// stayed in selectedIndexes after it landed, and one of them dragged alone
+// carried them all -- the row aimed at got the selection's first index and
+// the rows below it the rest, with no question (review 2026-10-28, A1).
+// Each of the three runs this before it reads the selection.
+function keepOnlyTheSelectionShown() {
+    const shown = new Set();
+    document.querySelectorAll('.index-selected').forEach(el => {
+        const id = el.dataset.indexPairId || el.dataset.indexId;
+        if (id) shown.add(id);
+    });
+    const kept = selectedIndexes.filter(s => shown.has(s.id));
+    if (kept.length !== selectedIndexes.length) {
+        selectedIndexes = kept;
+        updateSelectionCount();
+    }
+}
+
 // The selected chips in the order the panel shows them, not the order they
 // were clicked: the rows are filled in this order, and the server sorts them
 // the same way. A shift-click made backwards used to give the first row the
@@ -102,6 +124,7 @@ function inPanelOrder(indexes) {
 }
 
 function handleDragStart(event, indexId, indexType) {
+    keepOnlyTheSelectionShown();
     const chip = event.target.closest('.draggable-index, .draggable-index-compact');
     const indexData = { id: indexId, type: indexType || 'pair', kit_id: chip ? (chip.dataset.kitId || '') : '',
                         kit_fingerprint: chip ? (chip.dataset.kitFingerprint || '') : '' };
@@ -495,6 +518,7 @@ function handleIndexKeydown(event) {                 // chip: Enter/Space = sele
 }
 
 function assignSelectedIndexToSample(sampleId, runId, dropZoneType, dropZoneEl) {
+    keepOnlyTheSelectionShown();
     if (selectedIndexes.length === 0) return false;  // nothing selected → no-op
     const idx = inPanelOrder(selectedIndexes)[0];    // keyboard path = single assign: the panel's first
     if ((idx.type === 'i7' || idx.type === 'i5') && dropZoneType && dropZoneType !== idx.type) return false;

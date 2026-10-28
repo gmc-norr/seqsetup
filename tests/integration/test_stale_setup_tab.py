@@ -309,3 +309,60 @@ class TestEveryPerFieldSaveChecksTheVersion:
 
         assert resp.status_code == 200, resp.text[:300]
         assert _version(ctx) in resp.text
+
+
+class TestTheNameSaveChecksTheVersionItSends:
+    """The name and description box saves on change and answers with the
+    version it wrote. It never checked the version it was sent, so a stale
+    tab's description save handed that tab the run's current version, and
+    its Back to Run then wrote its old cycle counts -- and every sample's
+    OverrideCycles with them -- over another window's (review 2026-10-28,
+    EDITING-SERVER-1). A name save without a version still saves, as
+    decided (TestThePagesOwnSavesKeepItFresh)."""
+
+    def test_an_old_version_is_409_and_nothing_is_saved(self, logged_in_client, fresh_app):
+        _app, ctx, _db = fresh_app
+        _run(ctx)
+        stale = _version(ctx)
+        _another_window_changes_it(ctx)
+        before = _stored(ctx).to_dict()
+
+        resp = logged_in_client.post(
+            f"/runs/{RUN}/name",
+            data={"run_name": "Old name", "run_description": "typed in the old tab",
+                  "run_version": stale},
+            headers=ORIGIN)
+
+        assert resp.status_code == 409, resp.text[:300]
+        assert CHANGED in resp.text
+        assert 'name="run_version"' not in resp.text
+        assert _stored(ctx).to_dict() == before
+
+    def test_a_stale_tab_cannot_write_its_old_cycles_after_a_name_save(
+            self, logged_in_client, fresh_app):
+        _app, ctx, _db = fresh_app
+        _run(ctx)
+        tab_b_opened_with = _version(ctx)
+
+        # Tab A, same person, sets 2x101 with 10-base indexes.
+        tab_a = logged_in_client.post(f"/runs/{RUN}/cycles", data={
+            "read1_cycles": "101", "read2_cycles": "101",
+            "index1_cycles": "10", "index2_cycles": "10",
+            "run_version": _version(ctx)}, headers=ORIGIN)
+        assert tab_a.status_code == 200, tab_a.text[:300]
+        after_tab_a = _stored(ctx).run_cycles.to_dict()
+
+        # Tab B, still showing 151/151/8/8, types a description...
+        named = logged_in_client.post(f"/runs/{RUN}/name", data={
+            "run_name": "Old name", "run_description": "note from tab B",
+            "run_version": tab_b_opened_with}, headers=ORIGIN)
+        assert named.status_code == 409, named.text[:300]
+
+        # ...then presses Back to Run with the version it still holds.
+        back = logged_in_client.post(f"/runs/{RUN}/setup", data={
+            **SETUP_FORM, "run_description": "note from tab B",
+            "run_version": tab_b_opened_with}, headers=ORIGIN)
+
+        assert back.status_code == 409, back.text[:300]
+        assert _stored(ctx).run_cycles.to_dict() == after_tab_a
+        assert _stored(ctx).run_description == ""

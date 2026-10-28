@@ -260,6 +260,14 @@ def update_run_name(
     has_description = "run_description" in form
     if not (has_name or has_description):
         return Response("Nothing to save", status_code=400)
+    # The answer hands the page the version this save writes, so a save
+    # from a page that showed another version must be refused first: a
+    # stale tab's description save once gave that tab the current version,
+    # and its Back to Run then wrote its old cycle counts over another
+    # window's. A request that sends no version still saves.
+    if "run_version" in form:
+        if refusal := _stale_setup_version(form, run):
+            return refusal
 
     with saving_run(run, ctx, request):
         if has_name:
