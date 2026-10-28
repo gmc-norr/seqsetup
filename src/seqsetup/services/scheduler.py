@@ -2,7 +2,6 @@
 
 import logging
 import threading
-import time
 
 from .audit_log import audit, audit_text, redact_url
 from ..input_rules.problems import AUDIT_BUDGET, bounded_report
@@ -33,6 +32,8 @@ class ProfileSyncScheduler:
         self.config_repo = config_repo
         self._running = False
         self._thread = None
+        # Set by stop(), so the wait between checks ends at once.
+        self._wake = threading.Event()
         self._check_interval = 60  # Check every 60 seconds
 
     def start(self):
@@ -42,6 +43,7 @@ class ProfileSyncScheduler:
             return
 
         self._running = True
+        self._wake.clear()
         self._thread = threading.Thread(target=self._run_loop, daemon=True)
         self._thread.start()
         logger.info("Profile sync scheduler started")
@@ -52,6 +54,7 @@ class ProfileSyncScheduler:
             return
 
         self._running = False
+        self._wake.set()
         if self._thread:
             self._thread.join(timeout=5)
             self._thread = None
@@ -71,11 +74,7 @@ class ProfileSyncScheduler:
             except Exception as e:
                 logger.exception(f"Error in scheduler loop: {e}")
 
-            # Sleep for check interval, but check _running periodically
-            for _ in range(self._check_interval):
-                if not self._running:
-                    break
-                time.sleep(1)
+            self._wake.wait(self._check_interval)
 
     def _check_and_sync(self):
         """Check if sync is due and perform it."""
