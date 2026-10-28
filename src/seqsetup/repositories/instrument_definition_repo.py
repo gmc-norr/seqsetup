@@ -67,19 +67,3 @@ class InstrumentDefinitionRepository(BaseRepository[InstrumentDefinition]):
             {"$set": {"enabled": enabled}},
         )
         return result.modified_count > 0
-
-    def set_enabled_by_name(self, name: str, enabled: bool) -> bool:
-        """Set the enabled status of an instrument by name.
-
-        Args:
-            name: The instrument name
-            enabled: Whether the instrument should be enabled
-
-        Returns:
-            True if the instrument was found and updated
-        """
-        result = self.collection.update_one(
-            {"name": name},
-            {"$set": {"enabled": enabled}},
-        )
-        return result.modified_count > 0

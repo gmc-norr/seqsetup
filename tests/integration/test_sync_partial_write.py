@@ -522,7 +522,7 @@ class TestADisabledInstrumentStaysDisabled:
                             lambda *a, **k: ([_instrument("forward"), other()], []))
         assert service.sync()[0]
         repo = ctx.instrument_definition_repo
-        assert repo.set_enabled_by_name("Other", False)
+        assert repo.collection.update_one({"name": "Other"}, {"$set": {"enabled": False}}).modified_count
         restore = _fail_save(monkeypatch, service.instrument_definition_repo,
                              when=lambda inst: inst.name == "Other")
         assert service.sync()[0] is False
@@ -559,13 +559,13 @@ class TestADisabledInstrumentStaysDisabled:
             [_instrument("forward"), named("Other", "OtherSeq"), named("Third", "ThirdSeq")], []))
         assert service.sync()[0]
         repo = ctx.instrument_definition_repo
-        assert repo.set_enabled_by_name("Other", False)
+        assert repo.collection.update_one({"name": "Other"}, {"$set": {"enabled": False}}).modified_count
         restore = _fail_save(monkeypatch, service.instrument_definition_repo,
                              when=lambda inst: inst.name == "Third")
         assert service.sync()[0] is False
         restore()
         assert repo.get_by_name("Other").enabled is False
-        assert repo.set_enabled_by_name("Other", True)
+        assert repo.collection.update_one({"name": "Other"}, {"$set": {"enabled": True}}).modified_count
 
         assert service.sync()[0]
 

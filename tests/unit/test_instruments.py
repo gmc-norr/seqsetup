@@ -1,42 +1,12 @@
 """Tests for instruments.py helper functions."""
 
-import pytest
-
 from seqsetup.data.instruments import (
     ChemistryType,
     get_chemistry_type,
     get_instrument_config,
-    get_instrument_names,
-    get_samplesheet_versions,
     is_color_balance_enabled,
 )
 from seqsetup.models.sequencing_run import InstrumentPlatform
-
-
-class TestGetSamplesheetVersions:
-    """Tests for get_samplesheet_versions()."""
-
-    def test_miseq_supports_v1_and_v2(self):
-        versions = get_samplesheet_versions(InstrumentPlatform.MISEQ)
-        assert 1 in versions
-        assert 2 in versions
-
-    def test_novaseq_6000_supports_v1_and_v2(self):
-        versions = get_samplesheet_versions(InstrumentPlatform.NOVASEQ_6000)
-        assert 1 in versions
-        assert 2 in versions
-
-    def test_novaseq_x_only_v2(self):
-        versions = get_samplesheet_versions(InstrumentPlatform.NOVASEQ_X)
-        assert versions == [2]
-
-    def test_miseq_i100_only_v2(self):
-        versions = get_samplesheet_versions(InstrumentPlatform.MISEQ_I100)
-        assert versions == [2]
-
-    def test_nextseq_only_v2(self):
-        versions = get_samplesheet_versions(InstrumentPlatform.NEXTSEQ_1000_2000)
-        assert versions == [2]
 
 
 class TestGetChemistryType:
@@ -63,20 +33,6 @@ class TestGetInstrumentConfig:
     def test_unknown_instrument(self):
         config = get_instrument_config("NonExistent Instrument")
         assert config is None
-
-
-class TestGetInstrumentNames:
-    """Tests for get_instrument_names()."""
-
-    def test_returns_list(self):
-        names = get_instrument_names()
-        assert isinstance(names, list)
-        assert len(names) > 0
-
-    def test_contains_known_instruments(self):
-        names = get_instrument_names()
-        assert "NovaSeq X Series" in names
-        assert "MiSeq" in names
 
 
 class TestIsColorBalanceEnabled:

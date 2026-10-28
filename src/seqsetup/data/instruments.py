@@ -356,17 +356,6 @@ def _initialize_at_start() -> None:
 _initialize_at_start()
 
 
-def get_instrument_names() -> list[str]:
-    """Get list of all configured instrument names.
-
-    Returns synced instrument names if available, otherwise YAML names.
-    """
-    synced = _get_synced_instruments()
-    if synced:
-        return list(synced.keys())
-    return list(_instruments.keys())
-
-
 def get_instrument_config(name: str) -> Optional[dict]:
     """Get configuration for a specific instrument by name.
 
@@ -920,18 +909,6 @@ def is_color_balance_enabled(platform: InstrumentPlatform) -> bool:
 def get_channel_config(platform: InstrumentPlatform) -> Optional[dict]:
     """Get dye channel configuration for an instrument platform (legacy)."""
     return get_channel_config_by_name(_platform_to_name(platform))
-
-
-def get_samplesheet_versions(platform: InstrumentPlatform) -> list[int]:
-    """Get supported samplesheet versions for an instrument platform.
-
-    Returns list of supported versions (e.g. [1, 2] or [2]).
-    Defaults to [2] if not specified in config.
-    """
-    config = get_instrument_config(_platform_to_name(platform))
-    if config:
-        return config.get("samplesheet_versions", [2])
-    return [2]
 
 
 def get_samplesheet_platform_name(platform: InstrumentPlatform) -> str:
