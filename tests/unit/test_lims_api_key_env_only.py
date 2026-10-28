@@ -56,18 +56,3 @@ class TestSavingRemovesAnOldStoredKey:
     def test_a_document_read_and_written_back_loses_the_key(self):
         config = SampleApiConfig.from_dict({"base_url": "https://x", "api_key": STORED})
         assert "api_key" not in config.to_dict()
-
-    def test_a_stored_key_is_reported_so_the_page_can_say_so(self):
-        config = SampleApiConfig.from_dict({"base_url": "https://x", "api_key": STORED})
-        assert config.legacy_api_key_stored is True
-
-    @pytest.mark.parametrize("data", [
-        {"base_url": "https://x"},
-        {"base_url": "https://x", "api_key": ""},
-    ])
-    def test_no_stored_key_is_reported_when_there_is_none(self, data):
-        assert SampleApiConfig.from_dict(data).legacy_api_key_stored is False
-
-    def test_the_report_is_not_written_back_to_the_database(self):
-        config = SampleApiConfig.from_dict({"base_url": "https://x", "api_key": STORED})
-        assert "legacy_api_key_stored" not in config.to_dict()

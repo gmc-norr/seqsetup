@@ -1,7 +1,7 @@
 """Export full metadata to JSON format."""
 
 import json
-from typing import Any, Optional
+from typing import Any
 
 from ..data.instruments import NoI5Direction, run_i5_direction
 from ..models.sequencing_run import SequencingRun
@@ -16,34 +16,16 @@ class JSONExporter:
     def export(
         cls,
         run: SequencingRun,
-        sheet_mismatches: Optional[dict] = None,
-        test_versions: Optional[list] = None,
+        sheet_mismatches: dict,
+        test_versions: list,
     ) -> str:
-        """
-        Export sequencing run to JSON with all metadata.
-
-        Args:
-            run: Sequencing run configuration
-            sheet_mismatches: the numbers the Sample Sheet's
-                BarcodeMismatchesIndex columns carry, keyed by (sample id, 1 or
-                2), from ``ValidationResult.sheet_mismatches``. None for a run
-                exported live, with no sheet plan: the two
-                ``samplesheet_barcode_mismatches_*`` keys are then null, the
-                shape ``samplesheet_index2`` already has when SeqSetup cannot
-                say what the sheet would write.
-            test_versions: the exact test versions the checks passed. Passed in
-                because this export is written before ``run.test_versions_used``
-                is set. None for a live export.
-
-        Returns:
-            JSON string
-        """
-        data = cls._serialize_run(run, sheet_mismatches or {}, test_versions)
+        """Serialize metadata using the mismatch values and versions validation resolved."""
+        data = cls._serialize_run(run, sheet_mismatches, test_versions)
         return json.dumps(data, indent=2, default=str)
 
     @classmethod
     def _serialize_run(
-        cls, run: SequencingRun, sheet_mismatches: dict, test_versions: Optional[list],
+        cls, run: SequencingRun, sheet_mismatches: dict, test_versions: list,
     ) -> dict[str, Any]:
         """Serialize run to dictionary with computed values."""
         return {
@@ -67,8 +49,7 @@ class JSONExporter:
             # The exact versions the checks passed, and the i5 direction every
             # export was written with -- both decide what the Sample Sheet says
             # (review F7).
-            "test_versions_used": (list(test_versions) if test_versions is not None
-                                   else list(run.test_versions_used)),
+            "test_versions_used": list(test_versions),
             "i5_workflow": cls._i5_workflow(run),
             "samples": [cls._serialize_sample(s, run, sheet_mismatches)
                         for s in run.samples],
@@ -169,38 +150,6 @@ class JSONExporter:
             "metadata": sample.metadata,
         }
 
-    @classmethod
-    def _serialize_index_kit(cls, kit) -> dict:
-        """Serialize index kit metadata."""
-        return {
-            "name": kit.name,
-            "version": kit.version,
-            "description": kit.description,
-            "index_count": len(kit.index_pairs),
-            "is_fixed_layout": kit.is_fixed_layout,
-            "index_pairs": [
-                {
-                    "id": pair.id,
-                    "name": pair.name,
-                    "index1": {
-                        "name": pair.index1.name,
-                        "sequence": pair.index1.sequence,
-                        "length": pair.index1_length,
-                    },
-                    "index2": (
-                        {
-                            "name": pair.index2.name,
-                            "sequence": pair.index2.sequence,
-                            "length": pair.index2_length,
-                        }
-                        if pair.index2
-                        else None
-                    ),
-                    "well_position": pair.well_position,
-                }
-                for pair in kit.index_pairs
-            ],
-        }
 
     @classmethod
     def _serialize_analysis(cls, analysis) -> dict:

@@ -117,17 +117,17 @@ class TestTheJsonExport:
     """JSONExporter: global_override_cycles agrees with the samples' own values."""
 
     def test_the_global_value_is_null_when_a_sample_has_a_typed_value(self):
-        data = json.loads(JSONExporter.export(_run(_sample(1), _sample(2, TYPED))))
+        data = json.loads(JSONExporter.export(_run(_sample(1), _sample(2, TYPED)), sheet_mismatches={}, test_versions=[]))
 
         assert data["bclconvert_settings"]["global_override_cycles"] is None
         assert [s["override_cycles"] for s in data["samples"]] == [CALCULATED, TYPED]
 
     def test_the_global_value_is_the_typed_value_every_sample_holds(self):
-        data = json.loads(JSONExporter.export(_run(_sample(1, TYPED), _sample(2, TYPED))))
+        data = json.loads(JSONExporter.export(_run(_sample(1, TYPED), _sample(2, TYPED)), sheet_mismatches={}, test_versions=[]))
 
         assert data["bclconvert_settings"]["global_override_cycles"] == TYPED
 
     def test_without_typed_values_the_global_value_is_the_calculated_one(self):
-        data = json.loads(JSONExporter.export(_run(_sample(1), _sample(2))))
+        data = json.loads(JSONExporter.export(_run(_sample(1), _sample(2)), sheet_mismatches={}, test_versions=[]))
 
         assert data["bclconvert_settings"]["global_override_cycles"] == CALCULATED

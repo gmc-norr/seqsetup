@@ -17,12 +17,6 @@ from ..models.index import IndexKit
 logger = logging.getLogger(__name__)
 
 
-class KitListsNotRead(ValueError):
-    """Kept for callers outside this module: the rule it named -- an index
-    list the file's own ``index_mode`` does not read -- is now one of the kit
-    rulebook's checks, and ``KitFileProblems`` carries it with its line."""
-
-
 class IndexKitSyncParser:
     """Check and build one synced index kit file.
 

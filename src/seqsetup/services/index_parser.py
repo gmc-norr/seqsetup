@@ -823,7 +823,7 @@ class IndexParser:
         # The other modes read their own lists too, and the panel shows only
         # those: a Combinatorial kit's pairs and a Unique Dual kit's i7 list
         # were kept where nothing ever shows them. The sync refuses every such
-        # list (index_kit_sync_parser.KitListsNotRead); so does the upload
+        # list (input_rules.kits.KitFileProblems); so does the upload
         # (review of 14b7f6d).
         read = _LISTS_READ[mode]
         unread = [key for key in _INDEX_LISTS if key not in read and data.get(key)]

@@ -89,4 +89,4 @@ class TestExportsDoNotCarryTheFlag:
         once = SequencingRun.from_dict(doc)
         assert (never.was_ready, once.was_ready) == (False, True)
         assert _sheet(once) == _sheet(never)
-        assert JSONExporter.export(once) == JSONExporter.export(never)
+        assert JSONExporter.export(once, sheet_mismatches={}, test_versions=[]) == JSONExporter.export(never, sheet_mismatches={}, test_versions=[])

@@ -1,16 +1,4 @@
-"""Authentication routes for login/logout.
-
-Migrated to APIRouter via the make_router(auth_service) factory.
-auth_service is closed over because it's an app-singleton built at
-startup, not per-request DI. No AppContext dependency — auth routes
-only touch auth_service, request.session and the login list
-(services/web_sessions.py, via the startup repo getters).
-
-Handlers are intentionally synchronous (def, not async def) because
-they call into bcrypt (a blocking C extension). Starlette runs sync
-handlers in a threadpool, isolating the blocking call from the event
-loop.
-"""
+"""Login and logout using the application's shared context."""
 
 import logging
 from typing import Annotated
@@ -20,7 +8,7 @@ from pydantic import BaseModel, Field
 from pydantic.functional_validators import BeforeValidator
 from starlette.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 
-from .. import startup
+from ..context import AppContext
 from ..forms.validators import strip_and_truncate
 from ..rate_limit import client_identity, get_login_limiter, get_login_refusal_counter
 from ..services.audit_log import audit, unknown_actor
@@ -52,7 +40,7 @@ class LoginForm(BaseModel):
     password: str = Field(min_length=1, max_length=512)
 
 
-def _audit_actor(typed: str) -> str:
+def _audit_actor(typed: str, ctx: AppContext) -> str:
     """The name the audit trail keeps for a refused sign-in.
 
     Only a name SeqSetup knows is stored as typed; anything else becomes a
@@ -73,7 +61,7 @@ def _audit_actor(typed: str) -> str:
     typed text is never stored on a guess.
     """
     try:
-        if typed and startup.get_local_user_repo().exists(typed):
+        if typed and ctx.local_user_repo.exists(typed):
             return typed
     except Exception:
         logger.warning("Could not tell whether a refused sign-in named an account",
@@ -92,9 +80,8 @@ def _login_user(sess, user, sessions, now, policy) -> None:
     sess["sid"] = web_sessions.start(sessions, user, now, policy)
 
 
-def make_router(auth_service) -> APIRouter:
-    """Build the auth router. auth_service is closed over because it's
-    an app-singleton built at startup, not per-request DI."""
+def make_router(ctx: AppContext) -> APIRouter:
+    """Build login routes for this application instance."""
     router = APIRouter(tags=["auth"])
 
     @router.get("/login", response_class=HTMLResponse)
@@ -111,7 +98,7 @@ def make_router(auth_service) -> APIRouter:
         if sid:
             try:
                 live = web_sessions.resolve(
-                    startup.get_web_session_repo(), startup.get_local_user_repo(),
+                    ctx.web_session_repo, ctx.local_user_repo,
                     sid, web_sessions.utcnow(), web_sessions.current_policy())
             except Exception:
                 logger.warning("Could not check the login on the login page", exc_info=True)
@@ -180,7 +167,7 @@ def make_router(auth_service) -> APIRouter:
                            if refusals.earlier else {})
                 audit(
                     "login.rate_limited",
-                    actor=_audit_actor(actor),
+                    actor=_audit_actor(actor, ctx),
                     outcome="denied",
                     ip=ip,
                     retry_after=retry,
@@ -194,8 +181,8 @@ def make_router(auth_service) -> APIRouter:
             )
 
         try:
-            user = auth_service.authenticate(username, password)
-            _login_user(sess, user, startup.get_web_session_repo(),
+            user = ctx.auth_service.authenticate(username, password)
+            _login_user(sess, user, ctx.web_session_repo,
                         web_sessions.utcnow(), web_sessions.current_policy())
             audit("login.success", actor=user.username, source=user.source)
             return RedirectResponse("/", status_code=303)
@@ -205,7 +192,7 @@ def make_router(auth_service) -> APIRouter:
             details = {"reason": e.reason}
             if e.local_tried:
                 details["local_tried"] = True
-            audit("login.failure", actor=_audit_actor(actor), outcome="failure", **details)
+            audit("login.failure", actor=_audit_actor(actor, ctx), outcome="failure", **details)
             return render(
                 request,
                 "login.html",
@@ -230,7 +217,7 @@ def make_router(auth_service) -> APIRouter:
         sess.clear()
         if sid:
             try:
-                web_sessions.end(startup.get_web_session_repo(), sid)
+                web_sessions.end(ctx.web_session_repo, sid)
             except Exception:
                 logger.error("Logout could not end the login server-side", exc_info=True)
                 audit("logout", actor=actor, outcome="failure")

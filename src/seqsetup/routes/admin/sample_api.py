@@ -79,9 +79,7 @@ def admin_sample_api(
     request: Request,
     ctx: AppContext = Depends(get_ctx),
 ) -> Response:
-    """GET /admin/sample-api — full page (404 if LIMS repo not configured)."""
-    if ctx.sample_api_config_repo is None:
-        return Response("LIMS sample-API repo not configured", status_code=404)
+    """GET /admin/sample-api — full page."""
     config = ctx.sample_api_config_repo.get()
     return render(
         request,
@@ -97,8 +95,6 @@ def update_sample_api_config(
     ctx: AppContext = Depends(get_ctx),
 ) -> Response:
     """POST /admin/settings/sample-api — save + ping; HTMX fragment swap."""
-    if ctx.sample_api_config_repo is None:
-        return Response("LIMS sample-API repo not configured", status_code=404)
 
     config = SampleApiConfig(
         base_url=form.base_url,

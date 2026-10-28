@@ -17,7 +17,7 @@ from seqsetup.models.sequencing_run import RunStatus
 from seqsetup.models.user import UserRole
 
 from .page_shows import shown_indexes
-from .conftest import disable_repos, nothing_stored, seed_stored_exports
+from .conftest import nothing_stored, seed_stored_exports
 
 ORIGIN = {"Origin": "http://testserver"}
 HX = {**ORIGIN, "HX-Request": "true"}
@@ -153,16 +153,6 @@ class TestNoDeleteWithoutTheCopy:
         assert (event.outcome, event.details["reason"]) == ("failure", "copy_failed")
         assert _events(ctx, "run.deleted") == []
 
-    def test_no_copy_store_stops_the_delete(self, logged_in_client, fresh_app):
-        _app, ctx, db = fresh_app
-        run_id = _make_run(ctx, RunStatus.ARCHIVED, samples=1)
-        disable_repos(ctx, "deleted_run")
-        resp = logged_in_client.delete(f"/runs/{run_id}", headers=HX)
-        assert resp.status_code == 500
-        assert "Could not keep a copy of this run" in resp.text
-        assert ctx.run_repo.get_by_id(run_id) is not None
-        (event,) = _events(ctx, "run.delete.failed")
-        assert event.details["reason"] == "no_copy_store"
 
 
 class TestReviewCases:

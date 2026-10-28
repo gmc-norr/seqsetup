@@ -49,15 +49,6 @@ class TestThePageHasNoKeyBox:
 
 
 class TestAnOldStoredKey:
-    def test_the_page_says_a_stored_key_is_there_and_that_saving_removes_it(
-            self, logged_in_client, fresh_app):
-        _app, ctx, _db = fresh_app
-        _store_a_legacy_key(ctx)
-
-        page = logged_in_client.get("/admin/sample-api").text
-
-        assert "older version of SeqSetup stored an api-key" in page
-        assert "Saving this page removes it" in page
 
     def test_the_page_never_shows_the_stored_key_itself(self, logged_in_client, fresh_app):
         _app, ctx, _db = fresh_app
@@ -74,19 +65,3 @@ class TestAnOldStoredKey:
 
         assert response.status_code == 200
         assert "api_key" not in _settings_doc(ctx)
-
-    def test_the_page_stops_saying_so_once_it_is_gone(self, logged_in_client, fresh_app):
-        _app, ctx, _db = fresh_app
-        _store_a_legacy_key(ctx)
-        logged_in_client.post("/admin/settings/sample-api",
-                              data={"base_url": "https://lims.example.org/api"},
-                              headers=ORIGIN)
-
-        page = logged_in_client.get("/admin/sample-api").text
-
-        assert "older version of SeqSetup stored an api-key" not in page
-
-    def test_the_page_says_nothing_when_no_key_was_ever_stored(
-            self, logged_in_client, fresh_app):
-        page = logged_in_client.get("/admin/sample-api").text
-        assert "older version of SeqSetup stored an api-key" not in page

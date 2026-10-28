@@ -163,8 +163,7 @@ class TestArchived:
 
         from seqsetup.repositories.run_export_repo import RunExportRepository
         from seqsetup.repositories.run_repo import RunRepository
-        other = AppContext(run_repo=RunRepository(db), index_kit_repo=ctx.index_kit_repo,
-                           run_export_repo=RunExportRepository(db))
+        other = AppContext(db)
 
         run = other.run_repo.get_by_id(run_id)
         for kind in EXPORT_KINDS:

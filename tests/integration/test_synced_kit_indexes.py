@@ -87,7 +87,7 @@ def _sync_with_kits(ctx, monkeypatch, kit_files: dict):
                             "download_url": url})
         return entries
 
-    service = ctx.get_github_sync_service()
+    service = ctx.github_sync_service
     monkeypatch.setattr(service, "_fetch_directory_contents", listing)
     monkeypatch.setattr(service, "_fetch_file_content", lambda url: texts[url])
     # mongomock's bulk_write does not take pymongo's ReplaceOne; save the kits

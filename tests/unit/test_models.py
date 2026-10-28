@@ -101,17 +101,9 @@ class TestIndexKit:
         assert pair is not None
         assert pair.id == "kit_D702"
 
-    def test_from_dict_recovers_legacy_invalid_default_override(self):
-        """default_read*_override is now grammar-validated; legacy kits stored
-        without that check must still load (drop to None + log), not crash the
-        kit and every run referencing it."""
-        kit = IndexKit.from_dict({
-            "name": "Legacy",
-            "index_mode": "unique_dual",
-            "default_read1_override": "Y150, Y*",  # invalid (comma+space)
-        })
-        assert kit.name == "Legacy"               # loaded, did not raise
-        assert kit.default_read1_override is None
+    def test_from_dict_refuses_invalid_default_override(self):
+        with pytest.raises(ValueError):
+            IndexKit.from_dict({"name": "Invalid", "default_read1_override": "Y150, Y*"})
 
 
 class TestSample:

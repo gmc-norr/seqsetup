@@ -72,8 +72,8 @@ def _page_ctx(ctx: AppContext, message: str = "", message_ok: bool = True) -> di
     ``message_ok`` False shows the message as an error (spec 2026-10-07
     group A4, §1, decision 10)."""
     config = ctx.profile_sync_config_repo.get()
-    app_profiles = ctx.app_profile_repo.list_all() if ctx.app_profile_repo else []
-    test_profiles = ctx.test_profile_repo.list_all() if ctx.test_profile_repo else []
+    app_profiles = ctx.app_profile_repo.list_all()
+    test_profiles = ctx.test_profile_repo.list_all()
     # True only when the stored status is known to belong to another
     # repository or branch: a status stored before SeqSetup remembered which
     # one it read has no repo, and raises no alarm about one.
@@ -109,9 +109,7 @@ def admin_config_sync(
     request: Request,
     ctx: AppContext = Depends(get_ctx),
 ) -> Response:
-    """GET /admin/config-sync — full page (404 if sync repo not configured)."""
-    if ctx.profile_sync_config_repo is None:
-        return Response("Profile-sync config repo not configured", status_code=404)
+    """GET /admin/config-sync — full page."""
     return render(request, "admin/config_sync.html", _page_ctx(ctx))
 
 
@@ -122,8 +120,6 @@ def update_config_sync_config(
     ctx: AppContext = Depends(get_ctx),
 ) -> Response:
     """POST /admin/config-sync/config — save sync config; HTMX fragment swap."""
-    if ctx.profile_sync_config_repo is None:
-        return Response("Profile-sync config repo not configured", status_code=404)
 
     config = ctx.profile_sync_config_repo.get()
     config.github_repo_url = form.github_repo_url
@@ -164,17 +160,8 @@ def trigger_manual_sync(
     State-transition action ("do work"); kept as POST per REST.
     Returns the page fragment with the result message.
     """
-    if ctx.profile_sync_config_repo is None:
-        return Response("Profile-sync config repo not configured", status_code=404)
-    if ctx.get_github_sync_service is None:
-        return render(
-            request,
-            "admin/config_sync.html",
-            _page_ctx(ctx, message="Sync service not available", message_ok=False),
-            block_name="config_sync_page",
-        )
 
-    sync_service = ctx.get_github_sync_service()
+    sync_service = ctx.github_sync_service
     result = sync_service.sync()
     success, message, count = result
     # The row carries the sync's message and problems, cut to fit an audit

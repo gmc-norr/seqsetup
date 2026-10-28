@@ -287,9 +287,8 @@ class TestRaceWithLogin:
 
     @pytest.mark.parametrize("change", ["delete", "demote", "password"])
     def test_login_racing_a_change(self, two_admins, monkeypatch, change):
-        import sys
         app, ctx, admin, target = two_admins
-        auth_service = sys.modules["seqsetup.app"].auth_service
+        auth_service = ctx.auth_service
         real = auth_service.authenticate
 
         def racing(username, password):

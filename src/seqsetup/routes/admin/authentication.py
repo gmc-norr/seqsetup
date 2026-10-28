@@ -279,7 +279,7 @@ def test_ldap_auth(
             ip=ip,
             # Only a name SeqSetup knows is kept as typed, as on a refused
             # sign-in (the night run's Q4, answered 2026-10-13).
-            target_user=_audit_actor(actor_user),
+            target_user=_audit_actor(actor_user, ctx),
             retry_after=retry,
         )
         return _test_result(request, False, f"Too many test attempts. Retry after {retry}s.")

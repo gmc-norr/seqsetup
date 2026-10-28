@@ -6,7 +6,7 @@ import pytest
 
 from seqsetup.models.index import Index, IndexKit, IndexPair, IndexType
 from seqsetup.models.sample import Sample
-from seqsetup.routes.samples import _apply_kit_defaults
+from seqsetup.services.index_assignment import apply_kit_defaults
 
 I7 = Index(name="i7", sequence="ACGTACGTAC", index_type=IndexType.I7)
 I5 = Index(name="i5", sequence="TTGGCCAATT", index_type=IndexType.I5)
@@ -39,41 +39,41 @@ class TestAssignTakesTheKitsOwnSettings:
 
     def test_pair_from_a_kit_with_all_four(self):
         sample = _old(index_pair=IndexPair(id="p", name="p", index1=I7, index2=I5))
-        _apply_kit_defaults(sample, FULL, "pair")
+        apply_kit_defaults(sample, FULL, "pair")
         assert _settings(sample) == (6, 7, "N2Y*", "N3Y*")
 
     def test_pair_from_a_kit_with_none(self):
         sample = _old(index_pair=IndexPair(id="p", name="p", index1=I7, index2=I5))
-        _apply_kit_defaults(sample, EMPTY, "pair")
+        apply_kit_defaults(sample, EMPTY, "pair")
         assert _settings(sample) == (None, None, None, None)
 
     def test_i7_from_a_kit_with_all_four_leaves_the_i5_cycles(self):
         sample = _old(index1=I7, index2=I5)
-        _apply_kit_defaults(sample, FULL, "i7")
+        apply_kit_defaults(sample, FULL, "i7")
         assert _settings(sample) == (6, 8, "N2Y*", "N3Y*")
 
     def test_i7_from_a_kit_with_none_leaves_the_i5_cycles(self):
         sample = _old(index1=I7, index2=I5)
-        _apply_kit_defaults(sample, EMPTY, "i7")
+        apply_kit_defaults(sample, EMPTY, "i7")
         assert _settings(sample) == (None, 8, None, None)
 
     def test_i5_from_a_kit_with_all_four_leaves_the_i7_cycles(self):
         sample = _old(index1=I7, index2=I5)
-        _apply_kit_defaults(sample, FULL, "i5")
+        apply_kit_defaults(sample, FULL, "i5")
         assert _settings(sample) == (8, 7, "N2Y*", "N3Y*")
 
     def test_i5_from_a_kit_with_none_leaves_the_i7_cycles(self):
         sample = _old(index1=I7, index2=I5)
-        _apply_kit_defaults(sample, EMPTY, "i5")
+        apply_kit_defaults(sample, EMPTY, "i5")
         assert _settings(sample) == (8, None, None, None)
 
     def test_a_pair_without_an_i5_gets_no_i5_cycles(self):
         sample = _old(index_pair=IndexPair(id="p", name="p", index1=I7))
-        _apply_kit_defaults(sample, FULL, "pair")
+        apply_kit_defaults(sample, FULL, "pair")
         assert _settings(sample) == (6, None, "N2Y*", "N3Y*")
 
     def test_an_unknown_slot_is_refused(self):
         sample = _old(index1=I7)
         with pytest.raises(ValueError, match="slot"):
-            _apply_kit_defaults(sample, FULL, "both")
+            apply_kit_defaults(sample, FULL, "both")
         assert _settings(sample) == (8, 8, "U8Y*", "U8Y*")

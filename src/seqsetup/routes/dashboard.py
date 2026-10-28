@@ -231,14 +231,11 @@ def _start_copy(ctx: AppContext, run: SequencingRun, actor: str) -> DeletedRun:
     """Write the pending copy of ``run`` before anything is deleted. If it
     cannot be written, refuse with 500: a run that was ever Ready is never
     deleted without its copy (spec 2026-09-28 group 2a, F16)."""
-    reason = "no_copy_store"
-    if ctx.deleted_run_repo is not None:
-        copy = DeletedRun.of(run, actor, utcnow())
-        try:
-            ctx.deleted_run_repo.start(copy)
-            return copy
-        except Exception:
-            logger.error("Could not keep a copy of run %s", run.id, exc_info=True)
-            reason = "copy_failed"
-    audit("run.delete.failed", actor=actor, target=run.id, outcome="failure", reason=reason)
+    copy = DeletedRun.of(run, actor, utcnow())
+    try:
+        ctx.deleted_run_repo.start(copy)
+        return copy
+    except Exception:
+        logger.error("Could not keep a copy of run %s", run.id, exc_info=True)
+    audit("run.delete.failed", actor=actor, target=run.id, outcome="failure", reason="copy_failed")
     raise HTTPException(status_code=500, detail=_COPY_FAILED)

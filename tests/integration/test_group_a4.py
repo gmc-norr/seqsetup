@@ -61,7 +61,7 @@ def _fake_github(ctx, monkeypatch, test_files: dict, app_files: dict | None = No
                                 "download_url": url})
         return entries
 
-    service = ctx.get_github_sync_service()
+    service = ctx.github_sync_service
     monkeypatch.setattr(service, "_fetch_directory_contents", listing)
     monkeypatch.setattr(service, "_fetch_file_content", lambda url: texts[url])
     return service
@@ -195,15 +195,6 @@ class TestTheConfigSyncPageShowsTheLastSync:
         assert self.GREEN in box and self.RED not in box
         assert "Synced 1 application profiles, 3 test profiles" in box
 
-    def test_no_sync_service_is_red(self, logged_in_client, fresh_app, monkeypatch):
-        import dataclasses
-        from seqsetup.routes import dependencies
-        from .test_paste_preview import ORIGIN
-        real = dependencies.get_app_context
-        monkeypatch.setattr(dependencies, "get_app_context",
-                            lambda: dataclasses.replace(real(), get_github_sync_service=None))
-        box = _sync_result(logged_in_client.post("/admin/config-sync/sync", headers=ORIGIN).text)
-        assert self.RED in box and "Sync service not available" in box
 
     def test_a_saved_configuration_is_still_green(self, logged_in_client, fresh_app):
         from .test_paste_preview import ORIGIN

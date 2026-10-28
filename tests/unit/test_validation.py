@@ -1,5 +1,8 @@
 """Tests for validation service."""
 
+from seqsetup.services.color_analysis_validator import ColorAnalysisValidator
+from seqsetup.services.index_collision_validator import IndexCollisionValidator
+
 import pytest
 
 from seqsetup.models.index import Index, IndexPair, IndexType
@@ -150,7 +153,7 @@ class TestIndexCollisions:
             ],
         )
 
-        collisions = ValidationService.validate_index_collisions(run)
+        collisions = IndexCollisionValidator.validate_index_collisions(run)
         assert len(collisions) == 0
 
     def test_collision_identical_indexes_i7_only(self):
@@ -164,7 +167,7 @@ class TestIndexCollisions:
             ],
         )
 
-        collisions = ValidationService.validate_index_collisions(run)
+        collisions = IndexCollisionValidator.validate_index_collisions(run)
         assert len(collisions) == 1
         assert collisions[0].index_type == "i7"
         assert collisions[0].hamming_distance == 0
@@ -182,7 +185,7 @@ class TestIndexCollisions:
             ],
         )
 
-        collisions = ValidationService.validate_index_collisions(run)
+        collisions = IndexCollisionValidator.validate_index_collisions(run)
         assert len(collisions) == 1
         assert collisions[0].index_type == "i7+i5"
         assert collisions[0].hamming_distance == 0
@@ -202,7 +205,7 @@ class TestIndexCollisions:
             ],
         )
 
-        collisions = ValidationService.validate_index_collisions(run)
+        collisions = IndexCollisionValidator.validate_index_collisions(run)
         assert len(collisions) == 1
         assert collisions[0].index_type == "i7+i5"
         assert collisions[0].hamming_distance == 2
@@ -222,7 +225,7 @@ class TestIndexCollisions:
             ],
         )
 
-        collisions = ValidationService.validate_index_collisions(run)
+        collisions = IndexCollisionValidator.validate_index_collisions(run)
         assert len(collisions) == 1
         assert collisions[0].index_type == "i7"
         assert collisions[0].hamming_distance == 1
@@ -241,7 +244,7 @@ class TestIndexCollisions:
             ],
         )
 
-        collisions = ValidationService.validate_index_collisions(run)
+        collisions = IndexCollisionValidator.validate_index_collisions(run)
         assert len(collisions) == 0
 
     def test_no_collision_combined_beyond_threshold(self):
@@ -257,7 +260,7 @@ class TestIndexCollisions:
             ],
         )
 
-        collisions = ValidationService.validate_index_collisions(run)
+        collisions = IndexCollisionValidator.validate_index_collisions(run)
         assert len(collisions) == 0
 
     def test_no_collision_different_lanes(self):
@@ -275,7 +278,7 @@ class TestIndexCollisions:
             ],
         )
 
-        collisions = ValidationService.validate_index_collisions(run)
+        collisions = IndexCollisionValidator.validate_index_collisions(run)
         assert len(collisions) == 0
 
     def test_collision_over_effective_index_cycles_not_full_sequence(self):
@@ -299,7 +302,7 @@ class TestIndexCollisions:
             samples=[s1, s2],
         )
 
-        collisions = ValidationService.validate_index_collisions(run)
+        collisions = IndexCollisionValidator.validate_index_collisions(run)
         assert len(collisions) == 1
         assert collisions[0].index_type == "i7"
         # Effective Hamming over the 7 read cycles is 0 (identical barcode).
@@ -315,7 +318,7 @@ class TestIndexCollisions:
             flowcell_type="10B",
             samples=[s1, s2],
         )
-        collisions = ValidationService.validate_index_collisions(run)
+        collisions = IndexCollisionValidator.validate_index_collisions(run)
         assert len(collisions) == 0
 
     def test_collision_empty_lanes_means_all(self):
@@ -333,7 +336,7 @@ class TestIndexCollisions:
             ],
         )
 
-        collisions = ValidationService.validate_index_collisions(run)
+        collisions = IndexCollisionValidator.validate_index_collisions(run)
         # Collision in lane 3 for i7 (identical indexes, distance=0)
         assert len(collisions) == 1
         assert collisions[0].lane == 3
@@ -352,7 +355,7 @@ class TestIndexCollisions:
             ],
         )
 
-        collisions = ValidationService.validate_index_collisions(run)
+        collisions = IndexCollisionValidator.validate_index_collisions(run)
         # Single combined collision, not two separate i7/i5 collisions
         assert len(collisions) == 1
         assert collisions[0].index_type == "i7+i5"
@@ -371,7 +374,7 @@ class TestIndexCollisions:
             ],
         )
 
-        collisions = ValidationService.validate_index_collisions(run)
+        collisions = IndexCollisionValidator.validate_index_collisions(run)
         # Uses i7-only threshold since S2 has no i5
         assert len(collisions) == 1
         assert collisions[0].index_type == "i7"
@@ -396,7 +399,7 @@ class TestIndexCollisions:
             ],
         )
 
-        collisions = ValidationService.validate_index_collisions(run)
+        collisions = IndexCollisionValidator.validate_index_collisions(run)
         assert len(collisions) == 1
         assert collisions[0].hamming_distance == 4
         assert collisions[0].mismatch_threshold == 4
@@ -417,7 +420,7 @@ class TestIndexCollisions:
         for s in run.samples:
             s.barcode_mismatches_index1 = 2
 
-        collisions = ValidationService.validate_index_collisions(run)
+        collisions = IndexCollisionValidator.validate_index_collisions(run)
         assert len(collisions) == 1
         assert collisions[0].index_type == "i7"
         assert collisions[0].hamming_distance == 4
@@ -441,7 +444,7 @@ class TestIndexCollisions:
             s.barcode_mismatches_index1 = 2
             s.barcode_mismatches_index2 = 1
 
-        collisions = ValidationService.validate_index_collisions(run)
+        collisions = IndexCollisionValidator.validate_index_collisions(run)
         assert len(collisions) == 1
         assert collisions[0].mismatch_threshold == 6  # 2 * (2 + 1)
 
@@ -462,7 +465,7 @@ class TestIndexCollisions:
         # Bump S1's per-sample mismatch budget to 2 — pair-effective m becomes 2.
         run.samples[0].barcode_mismatches_index1 = 2
 
-        collisions = ValidationService.validate_index_collisions(run)
+        collisions = IndexCollisionValidator.validate_index_collisions(run)
         assert len(collisions) == 1
         assert collisions[0].mismatch_threshold == 4  # max(2,1)*2 = 4
 
@@ -479,7 +482,7 @@ class TestIndexCollisions:
             ],
         )
 
-        collisions = ValidationService.validate_index_collisions(run)
+        collisions = IndexCollisionValidator.validate_index_collisions(run)
         assert len(collisions) == 0
 
 
@@ -515,7 +518,7 @@ class TestDistanceMatrix:
             ],
         )
 
-        matrices = ValidationService.calculate_index_distances(run)
+        matrices = IndexCollisionValidator.calculate_index_distances(run)
         assert 1 in matrices
         assert 2 in matrices
         assert len(matrices[1].sample_names) == 2
@@ -533,7 +536,7 @@ class TestDistanceMatrix:
             ],
         )
 
-        matrices = ValidationService.calculate_index_distances(run)
+        matrices = IndexCollisionValidator.calculate_index_distances(run)
         matrix = matrices[1]
         assert len(matrix.sample_names) == 3
         assert len(matrix.i7_distances) == 3
@@ -552,7 +555,7 @@ class TestDistanceMatrix:
             ],
         )
 
-        matrices = ValidationService.calculate_index_distances(run)
+        matrices = IndexCollisionValidator.calculate_index_distances(run)
         matrix = matrices[1]
         assert matrix.i7_distances[0][1] == matrix.i7_distances[1][0]
         assert matrix.i5_distances[0][1] == matrix.i5_distances[1][0]
@@ -576,7 +579,7 @@ class TestDistanceMatrix:
             ],
         )
 
-        matrices = ValidationService.calculate_index_distances(run)
+        matrices = IndexCollisionValidator.calculate_index_distances(run)
         assert 1 not in matrices  # 4 > cap 3 → no heatmap matrix built
 
     def test_lane_at_heatmap_cap_still_built(self, monkeypatch):
@@ -592,7 +595,7 @@ class TestDistanceMatrix:
                 self._make_sample_with_indexes("S3", "ACAC", "GTGT", lanes=[1]),
             ],
         )
-        matrices = ValidationService.calculate_index_distances(run)
+        matrices = IndexCollisionValidator.calculate_index_distances(run)
         assert 1 in matrices
         assert len(matrices[1].sample_names) == 3
 
@@ -607,7 +610,7 @@ class TestDistanceMatrix:
             ],
         )
 
-        matrices = ValidationService.calculate_index_distances(run)
+        matrices = IndexCollisionValidator.calculate_index_distances(run)
         matrix = matrices[1]
         assert matrix.i7_distances[0][0] is None
         assert matrix.i7_distances[1][1] is None
@@ -625,7 +628,7 @@ class TestDistanceMatrix:
             ],
         )
 
-        matrices = ValidationService.calculate_index_distances(run)
+        matrices = IndexCollisionValidator.calculate_index_distances(run)
         matrix = matrices[1]
         assert matrix.i7_distances[0][1] == 2
         assert matrix.i5_distances[0][1] == 2
@@ -642,7 +645,7 @@ class TestDistanceMatrix:
             ],
         )
 
-        matrices = ValidationService.calculate_index_distances(run)
+        matrices = IndexCollisionValidator.calculate_index_distances(run)
         matrix = matrices[1]
         assert matrix.i7_distances[0][1] == 1
         assert matrix.i5_distances[0][1] == 1
@@ -659,7 +662,7 @@ class TestDistanceMatrix:
             ],
         )
 
-        matrices = ValidationService.calculate_index_distances(run)
+        matrices = IndexCollisionValidator.calculate_index_distances(run)
         matrix = matrices[1]
         assert matrix.i7_distances[0][1] == 2
         assert matrix.i5_distances[0][1] is None
@@ -676,7 +679,7 @@ class TestDistanceMatrix:
             ],
         )
 
-        matrices = ValidationService.calculate_index_distances(run)
+        matrices = IndexCollisionValidator.calculate_index_distances(run)
         matrix = matrices[1]
         assert matrix.combined_distances[0][0] is None
         assert matrix.combined_distances[1][1] is None
@@ -692,7 +695,7 @@ class TestDistanceMatrix:
             ],
         )
 
-        matrices = ValidationService.calculate_index_distances(run)
+        matrices = IndexCollisionValidator.calculate_index_distances(run)
         # Should have matrices for all 8 lanes
         assert len(matrices) == 8
         for lane in range(1, 9):
@@ -710,7 +713,7 @@ class TestDistanceMatrix:
             ],
         )
 
-        matrices = ValidationService.calculate_index_distances(run)
+        matrices = IndexCollisionValidator.calculate_index_distances(run)
         assert matrices[1].sample_names == ["MySample1", "MySample2"]
 
     def test_single_sample_lane_no_matrix(self):
@@ -724,7 +727,7 @@ class TestDistanceMatrix:
             ],
         )
 
-        matrices = ValidationService.calculate_index_distances(run)
+        matrices = IndexCollisionValidator.calculate_index_distances(run)
         # Neither lane has 2+ samples
         assert len(matrices) == 0
 
@@ -1201,7 +1204,7 @@ class TestColorBalance:
             ],
         )
 
-        color_balance = ValidationService.calculate_color_balance(run, i5_orientation="forward")
+        color_balance = ColorAnalysisValidator.calculate_color_balance(run, i5_orientation="forward")
         assert 1 in color_balance
         assert 2 in color_balance
 
@@ -1218,7 +1221,7 @@ class TestColorBalance:
             ],
         )
 
-        color_balance = ValidationService.calculate_color_balance(run, i5_orientation="forward")
+        color_balance = ColorAnalysisValidator.calculate_color_balance(run, i5_orientation="forward")
         lane_balance = color_balance[1]
         i7_balance = lane_balance.i7_balance
 
@@ -1302,7 +1305,7 @@ class TestColorBalance:
             ],
         )
 
-        color_balance = ValidationService.calculate_color_balance(run, i5_orientation="forward")
+        color_balance = ColorAnalysisValidator.calculate_color_balance(run, i5_orientation="forward")
         # Should have balance for all 8 lanes
         assert len(color_balance) == 8
 
@@ -1318,7 +1321,7 @@ class TestColorBalance:
             ],
         )
 
-        color_balance = ValidationService.calculate_color_balance(run, i5_orientation="forward")
+        color_balance = ColorAnalysisValidator.calculate_color_balance(run, i5_orientation="forward")
         assert color_balance[1].sample_count == 3
 
     def test_color_balance_has_issues(self):
@@ -1332,7 +1335,7 @@ class TestColorBalance:
             ],
         )
 
-        color_balance = ValidationService.calculate_color_balance(run, i5_orientation="forward")
+        color_balance = ColorAnalysisValidator.calculate_color_balance(run, i5_orientation="forward")
         assert color_balance[1].has_issues is True
 
     def test_color_balance_no_issues_balanced(self):
@@ -1348,7 +1351,7 @@ class TestColorBalance:
             ],
         )
 
-        color_balance = ValidationService.calculate_color_balance(run, i5_orientation="forward")
+        color_balance = ColorAnalysisValidator.calculate_color_balance(run, i5_orientation="forward")
         assert color_balance[1].has_issues is False
 
     def test_reverse_complement_helper(self):
@@ -1370,7 +1373,7 @@ class TestColorBalance:
         )
 
         # Forward orientation: i5 sequences are AAAA (all A)
-        color_balance = ValidationService.calculate_color_balance(run, i5_orientation="forward")
+        color_balance = ColorAnalysisValidator.calculate_color_balance(run, i5_orientation="forward")
         i5_balance = color_balance[1].i5_balance
         assert i5_balance is not None
         # All A at every position
@@ -1390,7 +1393,7 @@ class TestColorBalance:
         )
 
         # Reverse-complement: AAAA -> TTTT, so all T at every position
-        color_balance = ValidationService.calculate_color_balance(
+        color_balance = ColorAnalysisValidator.calculate_color_balance(
             run, i5_orientation="reverse-complement"
         )
         i5_balance = color_balance[1].i5_balance
@@ -1410,7 +1413,7 @@ class TestColorBalance:
             ],
         )
 
-        color_balance = ValidationService.calculate_color_balance(
+        color_balance = ColorAnalysisValidator.calculate_color_balance(
             run, i5_orientation="reverse-complement"
         )
         i7_balance = color_balance[1].i7_balance
@@ -1532,7 +1535,7 @@ class TestValidationServiceEdgeCases:
             samples=[],
         )
 
-        balance = ValidationService.calculate_color_balance(run, i5_orientation="forward")
+        balance = ColorAnalysisValidator.calculate_color_balance(run, i5_orientation="forward")
         assert balance == {}
 
     def test_color_balance_single_sample(self):
@@ -1547,7 +1550,7 @@ class TestValidationServiceEdgeCases:
             samples=[sample],
         )
 
-        balance = ValidationService.calculate_color_balance(run, i5_orientation="forward")
+        balance = ColorAnalysisValidator.calculate_color_balance(run, i5_orientation="forward")
         # Should have calculation for this run
         assert len(balance) > 0
 
@@ -1559,7 +1562,7 @@ class TestValidationServiceEdgeCases:
             samples=[],
         )
 
-        dark_cycles = ValidationService.validate_dark_cycles(run, i5_orientation="forward")
+        dark_cycles = ColorAnalysisValidator.validate_dark_cycles(run, i5_orientation="forward")
         assert dark_cycles == []
 
     def test_index_collision_lane_isolation(self):
@@ -1584,7 +1587,7 @@ class TestValidationServiceEdgeCases:
             ],
         )
 
-        collisions = ValidationService.validate_index_collisions(run)
+        collisions = IndexCollisionValidator.validate_index_collisions(run)
         # Single sample should have no collisions
         assert len(collisions) == 0
 
@@ -1632,7 +1635,7 @@ class TestValidationServiceEdgeCases:
             samples=samples,
         )
 
-        collisions = ValidationService.validate_index_collisions(run)
+        collisions = IndexCollisionValidator.validate_index_collisions(run)
         assert len(collisions) == 0
 
     def test_validate_run_comprehensive(self):
@@ -1723,7 +1726,7 @@ class TestValidationCache:
         ValidationService.validate_run(run)
         assert call_count["n"] == 2, "Different updated_at must re-validate"
 
-        collisions = ValidationService.validate_index_collisions(run)
+        collisions = IndexCollisionValidator.validate_index_collisions(run)
         assert len(collisions) == 0
 
 

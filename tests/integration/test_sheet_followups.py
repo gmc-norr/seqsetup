@@ -107,7 +107,7 @@ def _sync(ctx, monkeypatch, app_profile_files: dict[str, str]):
             entries.append({"type": "file", "name": name, "path": f"{path}/{name}", "download_url": url})
         return entries
 
-    service = ctx.get_github_sync_service()
+    service = ctx.github_sync_service
     monkeypatch.setattr(service, "_fetch_directory_contents", listing)
     monkeypatch.setattr(service, "_fetch_file_content", lambda url: texts[url])
     return service.sync()

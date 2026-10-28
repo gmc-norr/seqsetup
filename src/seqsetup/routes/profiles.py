@@ -41,8 +41,8 @@ def profiles_page(
     request: Request,
     ctx: AppContext = Depends(get_ctx),
 ):
-    test_profiles = ctx.test_profile_repo.list_all() if ctx.test_profile_repo else []
-    app_profiles = ctx.app_profile_repo.list_all() if ctx.app_profile_repo else []
+    test_profiles = ctx.test_profile_repo.list_all()
+    app_profiles = ctx.app_profile_repo.list_all()
 
     all_refs = []
     for tp in test_profiles:

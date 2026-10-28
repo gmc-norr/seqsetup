@@ -7,7 +7,7 @@ calling the check would start happily with a list that allows nothing it
 was meant to -- or with the removed variable, which allowed every private
 address at once.
 
-Only refusals are tested here: that path never reaches ``init_repos``, so
+Only refusals are tested here: that path never creates the application context, so
 it leaves nothing behind. That a good or absent list starts the app is what
 every other test in this suite depends on.
 """
@@ -31,17 +31,9 @@ def ready_to_import(isolated_mongo, monkeypatch, tmp_path):
     monkeypatch.delenv(REMOVED, raising=False)
     sys.modules.pop("seqsetup.app", None)
     yield
+    from tests.app_bootstrap import stop_app_scheduler
+    stop_app_scheduler()
     sys.modules.pop("seqsetup.app", None)
-    # An import that got past the check would have started the scheduler and
-    # pointed the audit sink at this test's database. Put both back.
-    import seqsetup.startup as startup_module
-    scheduler = getattr(startup_module, "_profile_sync_scheduler", None)
-    if scheduler is not None:
-        try:
-            scheduler.stop()
-        except Exception:
-            pass
-    startup_module._profile_sync_scheduler = None
     from seqsetup.services.audit_log import set_audit_sink
     set_audit_sink(None)
 

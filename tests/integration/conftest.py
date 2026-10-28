@@ -12,6 +12,7 @@ list, so adding a new route doesn't silently bypass smoke coverage.
 """
 
 import importlib
+from functools import lru_cache
 import re
 import sys
 from pathlib import Path
@@ -44,11 +45,6 @@ def isolated_mongo(monkeypatch):
     monkeypatch.setattr(db_module, "init_db", lambda: db)
     monkeypatch.setattr(db_module, "get_db", lambda: db)
     monkeypatch.setattr(db_module, "_db", db)
-    # startup.py imports init_db by name, so patch it there too. Otherwise a
-    # file run on its own keeps the first test's database for every test.
-    import seqsetup.startup as startup_module
-    monkeypatch.setattr(startup_module, "init_db", lambda: db)
-
     yield db
 
 
@@ -71,22 +67,8 @@ def fresh_app(isolated_mongo, monkeypatch, tmp_path):
         tmp_path / ".sesskey",
     )
 
-    # Reset module-level state on the startup module (cached repos/services)
-    # so reload sees fresh state. Stop the previous scheduler BEFORE nulling
-    # the reference — otherwise the daemon thread keeps ticking against a
-    # dead config repo for the rest of the test run.
-    import seqsetup.startup as startup_module
-    prev_scheduler = getattr(startup_module, "_profile_sync_scheduler", None)
-    if prev_scheduler is not None:
-        try:
-            prev_scheduler.stop()
-        except Exception:
-            pass
-    startup_module._db = None
-    startup_module._repos = {}
-    startup_module._github_sync_service = None
-    startup_module._profile_sync_scheduler = None
-    startup_module._auth_service = None
+    from tests.app_bootstrap import stop_app_scheduler
+    stop_app_scheduler()
 
     # The data.instruments synced cache uses module-level state too.
     from seqsetup.data import instruments as instruments_module
@@ -124,13 +106,7 @@ def fresh_app(isolated_mongo, monkeypatch, tmp_path):
         del sys.modules["seqsetup.app"]
     app_module = importlib.import_module("seqsetup.app")
 
-    # Don't keep the background scheduler running in tests.
-    scheduler = getattr(startup_module, "_profile_sync_scheduler", None)
-    if scheduler is not None:
-        try:
-            scheduler.stop()
-        except Exception:
-            pass
+    stop_app_scheduler()
 
     yield app_module.app, app_module._ctx, isolated_mongo
 
@@ -140,25 +116,6 @@ def fresh_app(isolated_mongo, monkeypatch, tmp_path):
     set_audit_sink(None)
 
 
-def disable_repos(ctx, *repo_keys: str) -> None:
-    """Null out repos on BOTH the test's ctx AND startup._repos.
-
-    Routes migrated to Depends(get_ctx) read from startup._repos
-    per-request — mutating only ctx.<repo> = None has no effect on
-    those routes. This helper does both mutations atomically.
-
-    Repo key examples: "test_profile", "app_profile", "run",
-    "index_kit", "local_user", "auth_config", "sample_api_config".
-    Mirrors the keys in startup._REPO_REGISTRY.
-    """
-    from seqsetup import startup
-    for key in repo_keys:
-        # Set the attribute name on the ctx (key + "_repo" — the convention)
-        setattr(ctx, f"{key}_repo", None)
-        # And null the startup module-level entry so get_app_context()
-        # rebuilds AppContext without the repo too.
-        if key in startup._repos:
-            startup._repos[key] = None
 
 
 # The test every sample of a seeded run carries, and the profiles behind it.
@@ -171,10 +128,7 @@ def seed_profiles(ctx, *, lane: bool = True) -> tuple:
     run whose samples carry ``test_id=PROFILE_TEST_NAME`` exports the sheet
     production writes.
 
-    This replaces ``disable_repos(ctx, "test_profile", "app_profile")`` in
-    tests that only wanted a run the checks let through: the v2 writer needs
-    both profile repositories, because there is one writer and it is the
-    profile-driven one (review TH-1, 2026-10-21). The fields are the shipped
+    The v2 writer always uses both profile repositories. The fields are the shipped
     BCLConvertNextera profile's, less the two adapter columns it leaves empty.
 
     Returns the two profiles, for a test whose own fake configuration sync
@@ -208,6 +162,13 @@ def seed_profiles(ctx, *, lane: bool = True) -> tuple:
             ctx.test_profile_repo.list_by_test_name(PROFILE_TEST_NAME)[0])
 
 
+@lru_cache(maxsize=2)
+def _fixture_password_hash(password):
+    user = LocalUser(username="fixture-user", display_name="Fixture User")
+    user.set_password(password)
+    return user.password_hash
+
+
 @pytest.fixture
 def admin_user_seeded(fresh_app):
     """Insert a known-good admin into the LocalUser repo and return creds."""
@@ -217,8 +178,8 @@ def admin_user_seeded(fresh_app):
         display_name="Test Admin",
         email="admin@test.local",
         role=UserRole.ADMIN,
+        password_hash=_fixture_password_hash("Cl1nical-Admin!"),
     )
-    user.set_password("Cl1nical-Admin!")
     ctx.local_user_repo.save(user)
     return {"username": "admin-test", "password": "Cl1nical-Admin!"}
 
@@ -232,8 +193,8 @@ def standard_user_seeded(fresh_app):
         display_name="Test Operator",
         email="op@test.local",
         role=UserRole.STANDARD,
+        password_hash=_fixture_password_hash("Strong-Op3r4tor!"),
     )
-    user.set_password("Strong-Op3r4tor!")
     ctx.local_user_repo.save(user)
     return {"username": "operator", "password": "Strong-Op3r4tor!"}
 

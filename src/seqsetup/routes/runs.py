@@ -1126,10 +1126,7 @@ def update_status(
         # in-process cache (spec 2026-09-28 group 1c, F27, review P2).
         with _denied_if_instruments_unusable(
                 request, run, new_status, new_exports), reading_synced_records():
-            definition = (
-                ctx.instrument_definition_repo.get_by_name(run.instrument_platform.value)
-                if ctx.instrument_definition_repo is not None else None
-            )
+            definition = ctx.instrument_definition_repo.get_by_name(run.instrument_platform.value)
         if definition is not None and not definition.enabled:
             audit(
                 "run.status.denied",
@@ -1262,8 +1259,8 @@ def update_status(
         **({"test_versions": run.test_versions_used} if new_status == RunStatus.READY else {}),
     )
 
-    test_profiles = offered_tests(ctx.test_profile_repo.list_all()) if ctx.test_profile_repo else []
-    index_kits = ctx.index_kit_repo.list_all() if ctx.index_kit_repo else []
+    test_profiles = offered_tests(ctx.test_profile_repo.list_all())
+    index_kits = ctx.index_kit_repo.list_all()
     num_lanes = get_lanes_for_flowcell(run.instrument_platform, run.flowcell_type)
     edit_lock = (edit_locks.state(ctx.edit_lock_repo, run.id, get_username(request))
                  if run.status == RunStatus.DRAFT else None)
@@ -1319,18 +1316,12 @@ def run_history(
     if bool(before_ts) != bool(before_id):
         return Response("Invalid pagination cursor", status_code=400)
 
-    # Read path mirrors the recording helpers' None-guard: history is an
-    # Optional dependency, so degrade to an empty panel rather than 500 if it
-    # isn't configured.
-    if ctx.run_history_repo is None:
-        entries = []
-    else:
-        entries = ctx.run_history_repo.list_by_run(
-            run_id,
-            limit=_HISTORY_PAGE + 1,
-            before_ts=before_ts or None,
-            before_id=before_id or None,
-        )
+    entries = ctx.run_history_repo.list_by_run(
+        run_id,
+        limit=_HISTORY_PAGE + 1,
+        before_ts=before_ts or None,
+        before_id=before_id or None,
+    )
     has_more = len(entries) > _HISTORY_PAGE
     entries = entries[:_HISTORY_PAGE]
 

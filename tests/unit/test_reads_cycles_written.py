@@ -155,7 +155,7 @@ class TestTheJsonExportNamesEachCount:
     def test_the_four_counts_under_their_keys(self, counts):
         read1, read2, index1, index2 = counts
 
-        cycles = json.loads(JSONExporter.export(_run(counts)))["cycles"]
+        cycles = json.loads(JSONExporter.export(_run(counts), sheet_mismatches={}, test_versions=[]))["cycles"]
 
         assert cycles == {"read1_cycles": read1, "read2_cycles": read2,
                           "index1_cycles": index1, "index2_cycles": index2,
@@ -165,7 +165,7 @@ class TestTheJsonExportNamesEachCount:
         run = _run((151, 101, 10, 8))
         run.run_cycles = None
 
-        assert json.loads(JSONExporter.export(run))["cycles"] is None
+        assert json.loads(JSONExporter.export(run, sheet_mismatches={}, test_versions=[]))["cycles"] is None
 
 
 class TestASingleEndRunToday:
@@ -189,7 +189,7 @@ class TestASingleEndRunToday:
         assert _v1_reads(SampleSheetV1Exporter.export(run)) == ["151"]
 
     def test_the_json_says_zero(self):
-        cycles = json.loads(JSONExporter.export(_run(self.COUNTS)))["cycles"]
+        cycles = json.loads(JSONExporter.export(_run(self.COUNTS), sheet_mismatches={}, test_versions=[]))["cycles"]
         assert (cycles["read1_cycles"], cycles["read2_cycles"]) == (151, 0)
 
 
@@ -214,5 +214,5 @@ class TestASingleIndexRunToday:
         assert _v1_reads(SampleSheetV1Exporter.export(run)) == ["151", "101"]
 
     def test_the_json_says_zero(self):
-        cycles = json.loads(JSONExporter.export(_run(self.COUNTS)))["cycles"]
+        cycles = json.loads(JSONExporter.export(_run(self.COUNTS), sheet_mismatches={}, test_versions=[]))["cycles"]
         assert (cycles["index1_cycles"], cycles["index2_cycles"]) == (10, 0)

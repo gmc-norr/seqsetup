@@ -140,31 +140,6 @@ class TestTheRunCarriesItsVersionsAndDirection:
         assert data["i5_workflow"] == "Standard", data.get("i5_workflow")
 
 
-class TestTheLiveFallbackForOlderRuns:
-    """Runs made before pre-generation existed are exported live, with no
-    sheet plan: the two samplesheet_* mismatch keys are null, not missing --
-    the shape samplesheet_index2 already has when SeqSetup cannot say what
-    the sheet would write."""
-
-    def test_the_sheet_numbers_are_present_and_null(self, profiles):  # noqa: F811
-        run_id = _draft(profiles, "json-live")
-        run = profiles.run_repo.get_by_id(run_id)
-
-        sample = json.loads(JSONExporter.export(run))["samples"][0]
-
-        assert sample["samplesheet_barcode_mismatches_index1"] is None
-        assert sample["samplesheet_barcode_mismatches_index2"] is None
-        assert sample["test_id"] == "A3T", "the sample's own fields are there either way"
-        assert sample["barcode_mismatches_index1"] == 1
-
-    def test_the_run_keys_are_present_too(self, profiles):  # noqa: F811
-        run_id = _draft(profiles, "json-live-run")
-        run = profiles.run_repo.get_by_id(run_id)
-
-        data = json.loads(JSONExporter.export(run))
-
-        assert data["test_versions_used"] == [], "a Draft has passed no versions yet"
-        assert data["i5_workflow"] == "Standard"
 
 
 class TestTheReadmeNoLongerOverstatesIt:
@@ -202,7 +177,7 @@ class TestASampleWithoutAnIndexSaysNothingAboutItsNumber:
 
         sample = json.loads(JSONExporter.export(
             run, sheet_mismatches={(run.samples[0].id, 1): 1,
-                                   (run.samples[0].id, 2): 1}))["samples"][0]
+                                   (run.samples[0].id, 2): 1}, test_versions=[]))["samples"][0]
 
         assert sample["index2"] is None, "this sample is supposed to have no i5"
         assert sample["samplesheet_index2"] is None
@@ -217,7 +192,7 @@ class TestASampleWithoutAnIndexSaysNothingAboutItsNumber:
         hold_edit_lock(profiles, run.id)
 
         sample = json.loads(JSONExporter.export(
-            run, sheet_mismatches={(run.samples[0].id, 2): 2}))["samples"][0]
+            run, sheet_mismatches={(run.samples[0].id, 2): 2}, test_versions=[]))["samples"][0]
 
         assert sample["barcode_mismatches_index2"] == 2, "the sample's own value is still shown"
         assert sample["samplesheet_barcode_mismatches_index2"] is None, (
@@ -227,7 +202,7 @@ class TestASampleWithoutAnIndexSaysNothingAboutItsNumber:
         run = self._i7_only(profiles, "json-no-i5-control")
 
         sample = json.loads(JSONExporter.export(
-            run, sheet_mismatches={(run.samples[0].id, 1): 2}))["samples"][0]
+            run, sheet_mismatches={(run.samples[0].id, 1): 2}, test_versions=[]))["samples"][0]
 
         assert sample["samplesheet_barcode_mismatches_index1"] == 2
 

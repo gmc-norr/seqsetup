@@ -217,14 +217,9 @@ function handleIndexDrop(event, sampleId, runId, dropZoneType) {
     try {
         dragData = JSON.parse(dataStr);
     } catch (e) {
-        // Fallback for old format (just the ID)
-        dragData = { indexes: [{ id: dataStr, type: 'pair' }], multi: false };
+        return;
     }
-
-    // Handle legacy format
-    if (!dragData.indexes) {
-        dragData = { indexes: [dragData], multi: false };
-    }
+    if (!dragData || !Array.isArray(dragData.indexes) || !dragData.indexes.length) return;
 
     const indexes = dragData.indexes;
 

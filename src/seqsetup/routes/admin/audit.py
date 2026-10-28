@@ -83,7 +83,7 @@ def admin_audit(
         error = "Dates must be real dates, written like 2026-09-26."
 
     events = []
-    if not error and ctx.audit_event_repo is not None:
+    if not error:
         events = ctx.audit_event_repo.search(
             limit=_PAGE + 1,
             event_prefix=filters["event"] or None,

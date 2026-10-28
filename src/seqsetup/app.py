@@ -47,16 +47,10 @@ from .services.log_capture import setup_log_capture
 from .services.sample_api import check_lims_allowed_nets, check_lims_api_key
 from .services import web_sessions
 from .services.audit_log import set_actor_fingerprint_secret, set_audit_sink
-from .startup import (
-    get_app_context,
-    get_audit_event_repo,
-    get_instrument_definition_repo,
-    init_auth_service,
-    init_repos,
-    init_scheduler,
-    resolve_session_secret,
-    warn_removed_sign_in_settings,
-)
+from .context import AppContext
+from .services.database import init_db
+from .services.scheduler import ProfileSyncScheduler
+from .startup import resolve_session_secret
 from .utils.clock import check_display_zone
 
 # Static files directory
@@ -86,8 +80,8 @@ _SESSION_SECRET = resolve_session_secret()
 # (services/audit_log.py).
 set_actor_fingerprint_secret(_SESSION_SECRET)
 
-# Initialize repositories
-init_repos()
+# Build one context for routes, middleware, the API and the scheduler.
+_ctx = AppContext(init_db())
 
 
 # Disable FastAPI's built-in /docs, /redoc and /openapi.json at the root —
@@ -101,6 +95,8 @@ app = FastAPI(
     openapi_url=None,
     telemetry=NO_TELEMETRY,
 )
+
+app.state.ctx = _ctx
 
 # Middleware ordering: Starlette's add_middleware prepends — the LAST
 # add_middleware call ends up OUTERMOST. So the order below produces the
@@ -164,16 +160,12 @@ def _favicon_redirect():
     return RedirectResponse("/img/favicon.svg", status_code=301)
 
 # Initialize services
-set_instrument_definition_repo(get_instrument_definition_repo())  # Enable synced instruments
-set_audit_sink(get_audit_event_repo())  # Keep every audit event; before the scheduler starts
-auth_service = init_auth_service()
-init_scheduler()
+set_instrument_definition_repo(_ctx.instrument_definition_repo)  # Enable synced instruments
+set_audit_sink(_ctx.audit_event_repo)  # Keep every audit event; before the scheduler starts
+_scheduler = ProfileSyncScheduler(_ctx.github_sync_service, _ctx.profile_sync_config_repo)
+_scheduler.start()
 setup_log_capture(["seqsetup"])
 log_instruments_file()  # after log capture, so Admin → Logs shows it too
-warn_removed_sign_in_settings()  # after log capture, so Admin → Logs shows it too
-
-# Create shared AppContext for all routes
-_ctx = get_app_context()
 
 # Mount the FastAPI sub-app for /api/* — auto-generated OpenAPI at
 # /api/openapi.json and same-origin Swagger UI at /api/docs.
@@ -187,7 +179,7 @@ app.mount("/api", _api_subapp)
 #   - /runs/new/* before /runs/{run_id}
 #   - /runs/{run_id}/validation, /runs/{run_id}/samples/... before /runs/{run_id}
 #   - /runs/{run_id} (edit page) registered LAST
-app.include_router(auth.make_router(auth_service))
+app.include_router(auth.make_router(_ctx))
 app.include_router(admin_authentication.router)
 app.include_router(admin_config_sync.router)
 app.include_router(admin_instruments.router)

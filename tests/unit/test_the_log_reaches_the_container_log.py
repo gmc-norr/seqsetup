@@ -33,8 +33,7 @@ import logging, mongomock
 import seqsetup.services.database as database
 database.MongoClient = mongomock.MongoClient
 import seqsetup.app as app_module            # what `python -m seqsetup.app` runs
-import seqsetup.startup as startup
-startup._profile_sync_scheduler.stop()
+app_module._scheduler.stop()
 import uvicorn
 uvicorn.Config(app_module.app, host="127.0.0.1", port=5001)   # uvicorn.run's first step
 

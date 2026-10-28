@@ -196,9 +196,9 @@ For admin-only routes, attach the dep at router level:
 ```
 src/seqsetup/
 ├── app.py              # FastAPI app creation, route registration
-├── startup.py          # Repo initialization, service factories, DI setup
+├── startup.py          # Session signing secret validation
 ├── middleware.py        # AuthMiddleware (Starlette BaseHTTPMiddleware) — session + redirect on unauthenticated
-├── context.py          # AppContext dataclass (dependency injection)
+├── context.py          # AppContext: repositories and shared services
 ├── templating.py        # Jinja2 environment + render() helper
 ├── csrf.py              # OriginCheckMiddleware (state-changing requests)
 ├── rate_limit.py        # Token-bucket login limiter
@@ -244,8 +244,8 @@ src/seqsetup/
 | `services/samplesheet_v2_exporter.py` | Sample Sheet v2 generation with `_escape_csv()` for all user data |
 | `services/sample_api.py` | LIMS API client with SSL, SSRF protection, size limits |
 | `services/database.py` | MongoDB connection with timeout and health check |
-| `startup.py` | Application initialization, repository registry, `get_app_context()` |
-| `context.py` | `AppContext` — all repos and service factories in one dataclass |
+| `startup.py` | Session signing secret resolution and validation |
+| `context.py` | `AppContext(db)` — required repositories and shared services, stored on `app.state.ctx` |
 | `repositories/base.py` | `BaseRepository[T]` and `SingletonConfigRepository[C]` base classes |
 | `csrf.py` | `OriginCheckMiddleware` — Origin/Host check on POST/PUT/PATCH/DELETE |
 

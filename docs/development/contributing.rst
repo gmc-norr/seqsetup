@@ -214,19 +214,16 @@ Repositories handle database operations in ``src/seqsetup/repositories/``.
            result = self.collection.delete_one({"id": model_id})
            return result.deleted_count > 0
 
-Register the repository in ``src/seqsetup/startup.py``:
+Construct the repository in ``AppContext.__init__`` in
+``src/seqsetup/context.py``:
 
 .. code-block:: python
 
-   # Add to _REPO_REGISTRY
-   _REPO_REGISTRY = {
-       ...
-       "my_model": MyModelRepository,
-   }
+   self.my_model_repo = MyModelRepository(db)
 
-   # Add getter function
-   def get_my_model_repo() -> MyModelRepository:
-       return _get_repo("my_model")
+All repositories are created once with the application context. Routes
+receive that same context through ``Depends(get_ctx)`` and access
+``ctx.my_model_repo``.
 
 Adding a New Route
 ~~~~~~~~~~~~~~~~~~

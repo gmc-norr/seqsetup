@@ -76,9 +76,7 @@ def record_run_updated(
 ) -> None:
     """Diff `before` (pre-mutation to_dict) against the run's current state and
     append an 'updated' entry if anything tracked changed. No-op if nothing
-    changed or history isn't configured."""
-    if ctx.run_history_repo is None:
-        return
+    changed."""
     field_changes, sample_changes = diff_run(before, run.to_dict())
     if is_empty(field_changes, sample_changes):
         return
@@ -108,8 +106,6 @@ def record_run_created(
     ref: Optional[str] = None,
 ) -> None:
     """Append a 'created' anchor entry with provenance."""
-    if ctx.run_history_repo is None:
-        return
     ctx.run_history_repo.append(RunHistoryEntry(
         run_id=run.id,
         timestamp=run.created_at,

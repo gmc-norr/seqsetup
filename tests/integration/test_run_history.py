@@ -7,7 +7,7 @@ import pytest
 from seqsetup.models.run_history import RunHistoryEntry
 from seqsetup.models.sequencing_run import RunStatus
 
-from .conftest import disable_repos, seed_stored_exports
+from .conftest import seed_stored_exports
 
 
 def _origin() -> dict:
@@ -270,19 +270,6 @@ class TestHistoryRouteAndPanel:
         assert r.status_code == 303
         assert r.headers["location"] == "/login"
 
-    def test_history_route_degrades_when_repo_unavailable(
-        self, logged_in_client, fresh_app
-    ):
-        # The read path must not 500 if history isn't configured — mirror the
-        # None-guard the recording helpers apply (AppContext.run_history_repo
-        # is declared Optional). disable_repos nulls BOTH ctx and startup._repos
-        # so the route's per-request get_app_context() sees None.
-        _app, ctx, _db = fresh_app
-        run_id = _create_run(logged_in_client)
-        disable_repos(ctx, "run_history")
-        r = logged_in_client.get(f"/runs/{run_id}/history")
-        assert r.status_code == 200
-        assert "No change history recorded yet" in r.text
 
     def test_partial_cursor_is_rejected(self, logged_in_client, fresh_app):
         # A keyset cursor is both-or-neither; a half cursor is malformed input

@@ -361,37 +361,6 @@ class IndexKit:
     @classmethod
     def from_dict(cls, data: dict) -> "IndexKit":
         """Create from dictionary."""
-        def _recover_override(field_name):
-            """default_read*_override is now grammar-validated on assignment, but
-            legacy kits were stored without that check. Recover (drop to None +
-            log) rather than make the kit (and every run referencing it)
-            unloadable on a legacy bad value."""
-            value = data.get(field_name)
-            if value is None or _VALID_OVERRIDE_PATTERN_RE.match(str(value).upper()):
-                return value
-            import logging
-            logging.getLogger(__name__).warning(
-                "IndexKit %r has invalid %s %r in stored data; loading with "
-                "%s=None. Re-save the kit to drop the corruption.",
-                data.get("name"), field_name, value, field_name,
-            )
-            return None
-
-        def _recover_adapter(field_name):
-            """adapter_read* is now DNA-validated on assignment; legacy kits were
-            stored without that check. Recover (drop to None + log) rather than
-            make the kit (and every run referencing it) unloadable."""
-            value = data.get(field_name)
-            if value is None or VALID_DNA_RE.match(str(value).upper().strip()):
-                return value
-            import logging
-            logging.getLogger(__name__).warning(
-                "IndexKit %r has invalid %s %r in stored data; loading with "
-                "%s=None. Re-save the kit to drop the corruption.",
-                data.get("name"), field_name, value, field_name,
-            )
-            return None
-
         return cls(
             name=data["name"],
             version=data.get("version", "1.0"),
@@ -402,12 +371,12 @@ class IndexKit:
             i5_indexes=[Index.from_dict(i) for i in data.get("i5_indexes", [])],
             is_fixed_layout=data.get("is_fixed_layout", False),
             comments=data.get("comments", ""),
-            adapter_read1=_recover_adapter("adapter_read1"),
-            adapter_read2=_recover_adapter("adapter_read2"),
+            adapter_read1=data.get("adapter_read1"),
+            adapter_read2=data.get("adapter_read2"),
             default_index1_cycles=data.get("default_index1_cycles"),
             default_index2_cycles=data.get("default_index2_cycles"),
-            default_read1_override=_recover_override("default_read1_override"),
-            default_read2_override=_recover_override("default_read2_override"),
+            default_read1_override=data.get("default_read1_override"),
+            default_read2_override=data.get("default_read2_override"),
             created_by=data.get("created_by", ""),
             source=data.get("source", "user"),
         )

@@ -1,7 +1,6 @@
-"""Application context for dependency injection."""
+"""Repositories and services shared by one application instance."""
 
-from dataclasses import dataclass, field
-from typing import Callable, Optional
+from pymongo.database import Database
 
 from .repositories import IndexKitRepository, RunRepository
 from .repositories.api_token_repo import ApiTokenRepository
@@ -21,70 +20,46 @@ from .repositories.audit_event_repo import AuditEventRepository
 from .repositories.web_session_repo import WebSessionRepository
 from .repositories.edit_lock_repo import EditLockRepository
 
+from .services.auth import AuthService
+from .services.github_sync import GitHubSyncService
 
-@dataclass
+
 class AppContext:
-    """
-    Central context object holding all application repositories.
+    """Build the complete application context over one database."""
 
-    This replaces passing individual repository getters to route modules,
-    providing a cleaner API and making dependencies explicit.
-
-    Usage:
-        ctx = AppContext(
-            run_repo=get_run_repo(),
-            index_kit_repo=get_index_kit_repo(),
-            ...
+    def __init__(self, db: Database):
+        self.run_repo = RunRepository(db)
+        self.index_kit_repo = IndexKitRepository(db)
+        self.run_export_repo = RunExportRepository(db)
+        self.test_profile_repo = TestProfileRepository(db)
+        self.app_profile_repo = ApplicationProfileRepository(db)
+        self.instrument_config_repo = InstrumentConfigRepository(db)
+        self.auth_config_repo = AuthConfigRepository(db)
+        self.sample_api_config_repo = SampleApiConfigRepository(db)
+        self.api_token_repo = ApiTokenRepository(db)
+        self.local_user_repo = LocalUserRepository(db)
+        self.instrument_definition_repo = InstrumentDefinitionRepository(db)
+        self.profile_sync_config_repo = ProfileSyncConfigRepository(db)
+        self.run_template_repo = RunTemplateRepository(db)
+        self.run_history_repo = RunHistoryRepository(db)
+        self.deleted_run_repo = DeletedRunRepository(db)
+        self.audit_event_repo = AuditEventRepository(db)
+        self.web_session_repo = WebSessionRepository(db)
+        self.edit_lock_repo = EditLockRepository(db)
+        self.github_sync_service = GitHubSyncService(
+            self.profile_sync_config_repo, self.app_profile_repo, self.test_profile_repo,
+            self.instrument_definition_repo, self.index_kit_repo,
         )
-        # In routes:
-        run = ctx.run_repo.get_by_id(run_id)
-    """
-
-    # Core repositories (always required)
-    run_repo: RunRepository
-    index_kit_repo: IndexKitRepository
-    # A Ready run's export files. Required, not Optional: a reader that found
-    # it missing would have nowhere else to go but the paths this change
-    # exists to remove (docs/design/2026-10-16-export-files-own-records-design.md).
-    run_export_repo: RunExportRepository
-
-    # Optional repositories (may be None if feature not configured)
-    test_profile_repo: Optional[TestProfileRepository] = None
-    app_profile_repo: Optional[ApplicationProfileRepository] = None
-    instrument_config_repo: Optional[InstrumentConfigRepository] = None
-    auth_config_repo: Optional[AuthConfigRepository] = None
-    sample_api_config_repo: Optional[SampleApiConfigRepository] = None
-    api_token_repo: Optional[ApiTokenRepository] = None
-    local_user_repo: Optional[LocalUserRepository] = None
-    instrument_definition_repo: Optional[InstrumentDefinitionRepository] = None
-    profile_sync_config_repo: Optional[ProfileSyncConfigRepository] = None
-    run_template_repo: Optional[RunTemplateRepository] = None
-    run_history_repo: Optional[RunHistoryRepository] = None
-    deleted_run_repo: Optional[DeletedRunRepository] = None
-    audit_event_repo: Optional[AuditEventRepository] = None
-    web_session_repo: Optional[WebSessionRepository] = None
-    edit_lock_repo: Optional[EditLockRepository] = None
-
-    # Service factories (callables that return service instances)
-    get_github_sync_service: Optional[Callable] = None
+        self.auth_service = AuthService(lambda: self.auth_config, lambda: self.local_user_repo)
 
     @property
     def instrument_config(self):
-        """Get the current instrument configuration, or None if not configured."""
-        if self.instrument_config_repo is None:
-            return None
         return self.instrument_config_repo.get()
 
     @property
     def auth_config(self):
-        """Get the current auth configuration, or None if not configured."""
-        if self.auth_config_repo is None:
-            return None
         return self.auth_config_repo.get()
 
     @property
     def sample_api_config(self):
-        """Get the current sample API configuration, or None if not configured."""
-        if self.sample_api_config_repo is None:
-            return None
         return self.sample_api_config_repo.get()

@@ -37,6 +37,7 @@ from ..services.cycle_calculator import (
     CycleCalculator,
 )
 from ..services.index_fill import build_fill_plan
+from ..services.index_assignment import assign_index as apply_index_assignment, update_override_cycles
 from ..services.paste_preview import (
     build_paste_preview,
     picked_test_needs_version_text,
@@ -94,8 +95,8 @@ def _render_sample_section(
     is_editable = run.status.value == "draft"
     sample_api_cfg = ctx.sample_api_config
     sample_api_enabled = bool(sample_api_cfg and sample_api_cfg.enabled and sample_api_cfg.base_url)
-    index_kits = ctx.index_kit_repo.list_all() if ctx.index_kit_repo else []
-    test_profiles = offered_tests(ctx.test_profile_repo.list_all()) if ctx.test_profile_repo else []
+    index_kits = ctx.index_kit_repo.list_all()
+    test_profiles = offered_tests(ctx.test_profile_repo.list_all())
 
     section_html = templates.env.get_template("runs/_sample_section.html").render(
         run=run, index_kits=index_kits, test_profiles=test_profiles,
@@ -228,31 +229,6 @@ def _parse_mismatches(raw: str) -> Optional[int]:
     if not 0 <= value <= 2:
         raise HTTPException(status_code=400, detail=MISMATCH_REFUSAL)
     return value
-
-
-def _update_override_cycles(sample, run) -> None:
-    """Recalculate override cycles for a sample from run configuration."""
-    if run.run_cycles and sample.has_index:
-        CycleCalculator.populate_index_override_patterns(sample, run.run_cycles)
-        sample.override_cycles = CycleCalculator.calculate_override_cycles(
-            sample, run.run_cycles
-        )
-
-
-def _apply_kit_defaults(sample: Sample, kit: IndexKit, slot: str) -> None:
-    """Give the sample the kit's own settings for what was just assigned
-    (``slot``: "pair", "i7" or "i5"): None where the kit has none, never
-    the last kit's value. Then a setting whose index is gone is emptied
-    (review DI-09; spec 2026-10-03 group A1, §2)."""
-    if slot not in ("pair", "i7", "i5"):
-        raise ValueError(f"unknown index slot {slot!r}")
-    if slot in ("pair", "i7"):
-        sample.index1_cycles = kit.default_index1_cycles
-    if slot in ("pair", "i5"):
-        sample.index2_cycles = kit.default_index2_cycles
-    sample.read1_override_pattern = kit.default_read1_override or None
-    sample.read2_override_pattern = kit.default_read2_override or None
-    sample.drop_kit_settings_without_index()
 
 
 def _plain_pattern(pattern) -> Optional[str]:
@@ -891,7 +867,7 @@ def add_bulk_samples(
             if not sample.index_kit_name:
                 sample.index_kit_name = ps.index_pair_name or "Pasted"
 
-        _update_override_cycles(sample, run)
+        update_override_cycles(sample, run)
         new_samples.append(sample)
     added_count = len(new_samples)
 
@@ -972,7 +948,7 @@ def preview_paste(
     if paste is None:
         return Response(error, status_code=400)
 
-    test_profiles = offered_tests(ctx.test_profile_repo.list_all()) if ctx.test_profile_repo else []
+    test_profiles = offered_tests(ctx.test_profile_repo.list_all())
     cap = sequencing_run_module.MAX_SAMPLES_PER_RUN
     preview, read_error = None, ""
     try:
@@ -1017,8 +993,6 @@ def list_worklists(
     draft only, as the preview and the import: it asked the LIMS for any run
     ID (build review of later list slice 2, M3-3)."""
     run_id = run.id
-    if ctx.sample_api_config_repo is None:
-        return _messages_only(request, [{"text": "Sample API is not configured.", "kind": "error"}])
 
     from ..services.sample_api import fetch_worklists
 
@@ -1137,7 +1111,7 @@ def _plan_worklist_import(run, raw_rows, api_config, worklist_id: str, lanes: li
             if not sample.index_kit_name:
                 sample.index_kit_name = api_sample.get("index_pair_name", "API")
 
-        _update_override_cycles(sample, run)
+        update_override_cycles(sample, run)
 
         new_samples.append(sample)
 
@@ -1179,8 +1153,6 @@ def preview_worklist(
     """GET /runs/{run_id}/samples/preview-worklist — what importing a worklist
     would add to this run: the import's own plan, or its refusal (spec
     2026-10-10 later list slice 2, §4). A draft only, as the import."""
-    if ctx.sample_api_config_repo is None:
-        return _messages_only(request, [{"text": "Sample API is not configured.", "kind": "error"}])
 
     if not worklist_id:
         return _messages_only(request, [{"text": "No worksheet selected.", "kind": "error"}])
@@ -1244,8 +1216,6 @@ def import_worklist_samples(
     samples section as it was (spec 2026-10-10 later list slice 2, §2)."""
     run_id = run.id
 
-    if ctx.sample_api_config_repo is None:
-        return _banner_only(request, [{"text": "Sample API is not configured.", "kind": "error"}])
 
     if not worklist_id:
         return _banner_only(request, [{"text": "No worklist selected.", "kind": "error"}])
@@ -1420,15 +1390,7 @@ def assign_indexes_bulk(
 
             sample = run.samples[sample_idx]
 
-            if idx_type == "pair":
-                run.assign_index_pair_to_sample(sample.id, resolved_index)
-            elif idx_type == "i7":
-                run.assign_index1_to_sample(sample.id, resolved_index)
-            elif idx_type == "i5":
-                run.assign_index2_to_sample(sample.id, resolved_index)
-            sample.index_kit_name = kit.name
-            _apply_kit_defaults(sample, kit, idx_type)
-            _update_override_cycles(sample, run)
+            apply_index_assignment(run, sample, resolved_index, kit, idx_type)
 
     audit(
         "sample.bulk_index_assigned",
@@ -1492,14 +1454,8 @@ def apply_index_fill(
 
     with saving_run(run, ctx, request):
         for row in plan.rows:
-            if plan.mode == "pair":
-                run.assign_index_pair_to_sample(row.sample_id, row.entry.index)
-            else:
-                run.assign_index1_to_sample(row.sample_id, row.entry.index)
-            sample = run.get_sample(row.sample_id)
-            sample.index_kit_name = plan.kit.name
-            _apply_kit_defaults(sample, plan.kit, plan.mode)
-            _update_override_cycles(sample, run)
+            apply_index_assignment(run, run.get_sample(row.sample_id),
+                                   row.entry.index, plan.kit, plan.mode)
 
     audit(
         "sample.index_filled_in_order",
@@ -1588,16 +1544,7 @@ def assign_index_to_selected(
             if not sample:
                 continue
 
-            if index_pair:
-                run.assign_index_pair_to_sample(sample.id, index_pair)
-            elif index_type == "i7":
-                run.assign_index1_to_sample(sample.id, index)
-            elif index_type == "i5":
-                run.assign_index2_to_sample(sample.id, index)
-
-            sample.index_kit_name = kit.name
-            _apply_kit_defaults(sample, kit, "pair" if index_pair else index_type)
-            _update_override_cycles(sample, run)
+            apply_index_assignment(run, sample, index_pair or index, kit, slot)
 
     audit(
         "sample.bulk_index_assigned_selected",
@@ -2098,10 +2045,7 @@ def assign_index(
             return error
 
         with saving_run(run, ctx, request):
-            run.assign_index_pair_to_sample(sample.id, index_pair)
-            sample.index_kit_name = kit.name
-            _apply_kit_defaults(sample, kit, "pair")
-            _update_override_cycles(sample, run)
+            apply_index_assignment(run, sample, index_pair, kit, "pair")
     elif index_id and index_type:
         index, kit, error = _find_index(ctx, index_type, index_id, kit_id, kit_fingerprint)
         if error:
@@ -2116,13 +2060,7 @@ def assign_index(
             return refusal
 
         with saving_run(run, ctx, request):
-            if index_type == "i7":
-                run.assign_index1_to_sample(sample.id, index)
-            else:
-                run.assign_index2_to_sample(sample.id, index)
-            sample.index_kit_name = kit.name
-            _apply_kit_defaults(sample, kit, index_type)
-            _update_override_cycles(sample, run)
+            apply_index_assignment(run, sample, index, kit, index_type)
     else:
         return Response("Missing index_pair_id or index_id/index_type", status_code=400)
 

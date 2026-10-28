@@ -144,7 +144,7 @@ A session secret key is stored in `.sesskey` at the project root. It is auto-gen
 
 ### Local Accounts
 
-Local accounts live only in MongoDB. The first admin is made with `pixi run create-admin`; the others on **Admin > Users**. `config/users.yaml` is no longer read. If LDAP/AD sign-in ever locks everyone out, `pixi run use-local-sign-in` switches sign-in back to local accounts.
+Local accounts live only in MongoDB. The first admin is made with `pixi run create-admin`; the others on **Admin > Users**. If LDAP/AD sign-in ever locks everyone out, `pixi run use-local-sign-in` switches sign-in back to local accounts.
 
 ## User Authentication and Authorization
 

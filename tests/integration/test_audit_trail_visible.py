@@ -34,22 +34,15 @@ def _events(ctx, **kw):
 def _restart_app():
     """Build the app again against the same test database, the way a process
     restart would: fresh repositories, fresh in-memory log buffer."""
-    import seqsetup.startup as startup_module
     from seqsetup.services import log_capture
-    for sched in (getattr(startup_module, "_profile_sync_scheduler", None),):
-        if sched is not None:
-            sched.stop()
-    startup_module._db = None
-    startup_module._repos = {}
-    startup_module._github_sync_service = None
-    startup_module._profile_sync_scheduler = None
-    startup_module._auth_service = None
+    from tests.app_bootstrap import stop_app_scheduler
+    stop_app_scheduler()
     if log_capture._log_capture_handler is not None:
         logging.getLogger("seqsetup").removeHandler(log_capture._log_capture_handler)
         log_capture._log_capture_handler = None
     del sys.modules["seqsetup.app"]
     app_module = importlib.import_module("seqsetup.app")
-    sched = getattr(startup_module, "_profile_sync_scheduler", None)
+    sched = getattr(app_module, "_scheduler", None)
     if sched is not None:
         sched.stop()
     return app_module

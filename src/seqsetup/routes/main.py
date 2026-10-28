@@ -176,7 +176,7 @@ def validate_panel(
         "waiting": waiting_for_samples(run, validation_result),
         "fix_test_ids": _samples_without_test(run, editing),
         "fix_versions": _samples_without_version(run, editing),
-        "test_profiles": offered_tests(ctx.test_profile_repo.list_all()) if ctx.test_profile_repo else [],
+        "test_profiles": offered_tests(ctx.test_profile_repo.list_all()),
     })
 
 
@@ -191,8 +191,8 @@ def edit_run(
     if not run:
         return RedirectResponse("/", status_code=303)
 
-    test_profiles = offered_tests(ctx.test_profile_repo.list_all()) if ctx.test_profile_repo else []
-    index_kits = ctx.index_kit_repo.list_all() if ctx.index_kit_repo else []
+    test_profiles = offered_tests(ctx.test_profile_repo.list_all())
+    index_kits = ctx.index_kit_repo.list_all()
     num_lanes = get_lanes_for_flowcell(run.instrument_platform, run.flowcell_type)
     # Only the person holding the Draft's edit lock gets the edit controls.
     lock = _edit_lock(run, ctx, request)

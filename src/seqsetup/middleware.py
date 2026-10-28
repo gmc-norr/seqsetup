@@ -14,7 +14,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 
-from . import startup
+from .context import AppContext
 from .services import web_sessions
 
 logger = logging.getLogger(__name__)
@@ -60,9 +60,9 @@ def _banner(body: str, status: int) -> HTMLResponse:
         "HX-Reselect": "unset", "Cache-Control": "no-store"})
 
 
-def _resolve(ticket: str, in_use: bool = True):
+def _resolve(ctx: AppContext, ticket: str, in_use: bool = True):
     return web_sessions.resolve(
-        startup.get_web_session_repo(), startup.get_local_user_repo(), ticket,
+        ctx.web_session_repo, ctx.local_user_repo, ticket,
         web_sessions.utcnow(), web_sessions.current_policy(), in_use=in_use)
 
 
@@ -116,7 +116,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
         ticket = sess.get("sid")
         try:
             user = await run_in_threadpool(
-                _resolve, ticket, not _NOT_USE.match(path)) if ticket else None
+                _resolve, request.app.state.ctx, ticket, not _NOT_USE.match(path)) if ticket else None
         except Exception:
             # Never let a request through on a guess.
             logger.exception("Login check failed: database unavailable")

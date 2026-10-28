@@ -109,13 +109,8 @@ def app_server(tmp_path_factory):
     db_module.get_db = lambda: db
     db_module._db = db
 
-    # Reset startup-module caches BEFORE app import.
-    import seqsetup.startup as startup_module
-    startup_module._db = None
-    startup_module._repos = {}
-    startup_module._github_sync_service = None
-    startup_module._profile_sync_scheduler = None
-    startup_module._auth_service = None
+    from tests.app_bootstrap import stop_app_scheduler
+    stop_app_scheduler()
 
     # Also reset the data.instruments cache (same as integration conftest).
     from seqsetup.data import instruments as instruments_module
@@ -141,13 +136,7 @@ def app_server(tmp_path_factory):
     global _app_ctx
     _app_ctx = ctx
 
-    # Stop the background scheduler started during app import.
-    scheduler = getattr(startup_module, "_profile_sync_scheduler", None)
-    if scheduler is not None:
-        try:
-            scheduler.stop()
-        except Exception:
-            pass
+    stop_app_scheduler()
 
     # --- Seed an admin user for login tests ---
     _t_admin = datetime(2026, 1, 10, 7, 0, 0)

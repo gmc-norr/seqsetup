@@ -23,7 +23,7 @@ from .test_sheet_plan import _app, _repos, _test
 #   PYTHONPATH=src:. python -c 'import json; \
 #     from tests.unit.test_json_export_sheet_fields import _runs; \
 #     from seqsetup.services.json_exporter import JSONExporter; \
-#     print(json.dumps({k: json.loads(JSONExporter.export(r)) \
+#     print(json.dumps({k: json.loads(JSONExporter.export(r, sheet_mismatches={}, test_versions=[])) \
 #       for k, r in _runs().items()}, indent=1))'
 # The keys are left in the export's own order, which the tests below check.
 BASELINE = Path(__file__).resolve().parents[1] / "fixtures" / "json_export_before_sheet_fields.json"
@@ -101,7 +101,7 @@ def _data_row(run) -> dict:
 
 
 def _sample_json(run) -> dict:
-    return json.loads(JSONExporter.export(run))["samples"][0]
+    return json.loads(JSONExporter.export(run, sheet_mismatches={}, test_versions=[]))["samples"][0]
 
 
 def _unsettled(run) -> SequencingRun:
@@ -198,7 +198,7 @@ class TestEveryOldKeyIsUnchanged:
         runs = _runs()
         assert sorted(baseline) == sorted(runs)
         for label, run in runs.items():
-            data = json.loads(JSONExporter.export(run))
+            data = json.loads(JSONExporter.export(run, sheet_mismatches={}, test_versions=[]))
             for sample in data["samples"]:
                 for key in NEW_KEYS:
                     assert key in sample, f"{label}: {key} missing"
@@ -211,7 +211,7 @@ class TestEveryOldKeyIsUnchanged:
     def test_the_old_keys_keep_their_order(self):
         baseline = json.loads(BASELINE.read_text())
         for label, run in _runs().items():
-            data = json.loads(JSONExporter.export(run))
+            data = json.loads(JSONExporter.export(run, sheet_mismatches={}, test_versions=[]))
             assert [key for key in data if key not in NEW_RUN_KEYS] == list(
                 baseline[label]), label
             for sample, was in zip(data["samples"], baseline[label]["samples"]):

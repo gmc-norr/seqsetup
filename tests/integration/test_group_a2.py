@@ -840,7 +840,7 @@ def _sync_with_instruments(ctx, monkeypatch, instrument_files: dict, fail_downlo
             raise GitHubSyncError("Failed to fetch file: 404 Not Found")
         return texts[url]
 
-    service = ctx.get_github_sync_service()
+    service = ctx.github_sync_service
     monkeypatch.setattr(service, "_fetch_directory_contents", listing)
     monkeypatch.setattr(service, "_fetch_file_content", content)
     # mongomock's bulk_write does not take pymongo's ReplaceOne; save the kits

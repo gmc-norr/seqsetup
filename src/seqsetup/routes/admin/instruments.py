@@ -60,7 +60,6 @@ def admin_instruments(
     """GET /admin/instruments — full page."""
     synced = (
         _read_all(ctx.instrument_definition_repo)
-        if ctx.instrument_definition_repo else []
     )
     return render(
         request,
@@ -76,8 +75,6 @@ def toggle_synced_instrument(
     ctx: AppContext = Depends(get_ctx),
 ) -> Response:
     """POST /admin/instruments/synced/toggle — HTMX fragment swap."""
-    if ctx.instrument_definition_repo is None:
-        return Response("Instrument repo not configured", status_code=404)
     ctx.instrument_definition_repo.set_enabled(form.instrument_id, form.enabled)
     # New Run, the instrument route and Mark Ready read the flag through the
     # synced-instrument cache; drop it so they see this change now (F27).
@@ -119,8 +116,6 @@ def disable_all_synced_instruments(
 
 
 def _bulk_set(request: Request, ctx: AppContext, *, enabled: bool, message: str) -> Response:
-    if ctx.instrument_definition_repo is None:
-        return Response("Instrument repo not configured", status_code=404)
     repo = ctx.instrument_definition_repo
     for inst in _read_all(repo):
         repo.set_enabled(inst.id, enabled)

@@ -43,8 +43,6 @@ def _minute(iso: Optional[str]) -> str:
 
 
 def _find(ctx: AppContext, copy_id: str) -> Optional[tuple[DeletedRun, dict]]:
-    if ctx.deleted_run_repo is None:
-        return None
     return visible_copy(ctx.deleted_run_repo, ctx.run_repo, sanitize_string(copy_id, _ID_MAX))
 
 
@@ -52,11 +50,10 @@ def _find(ctx: AppContext, copy_id: str) -> Optional[tuple[DeletedRun, dict]]:
 def deleted_runs_page(request: Request, ctx: AppContext = Depends(get_ctx)) -> Response:
     """GET /admin/deleted-runs — the list, newest first."""
     rows = []
-    if ctx.deleted_run_repo is not None:
-        rows = [
-            {**row, "when": _minute(row.get("finished_at") or row["started_at"])}
-            for row in visible_rows(ctx.deleted_run_repo, ctx.run_repo)
-        ]
+    rows = [
+        {**row, "when": _minute(row.get("finished_at") or row["started_at"])}
+        for row in visible_rows(ctx.deleted_run_repo, ctx.run_repo)
+    ]
     return render(request, "admin/deleted_runs.html", {
         "rows": rows,
         "any_not_confirmed": any(row["shown_state"] == NOT_CONFIRMED for row in rows),
@@ -97,13 +94,12 @@ def deleted_run_history(
     if bool(before_ts) != bool(before_id):
         return Response("Invalid pagination cursor", status_code=400)
     entries = []
-    if ctx.run_history_repo is not None:
-        entries = ctx.run_history_repo.list_by_run(
-            copy.run_id,
-            limit=_HISTORY_PAGE + 1,
-            before_ts=before_ts or None,
-            before_id=before_id or None,
-        )
+    entries = ctx.run_history_repo.list_by_run(
+        copy.run_id,
+        limit=_HISTORY_PAGE + 1,
+        before_ts=before_ts or None,
+        before_id=before_id or None,
+    )
     has_more = len(entries) > _HISTORY_PAGE
     entries = entries[:_HISTORY_PAGE]
     next_ts = next_id = None

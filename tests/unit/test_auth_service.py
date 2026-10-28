@@ -75,7 +75,7 @@ class TestLocalAccounts:
         assert not hasattr(AuthService, "_load_users")
         mentions = sorted(path.relative_to(SRC).as_posix() for path in SRC.rglob("*.py")
                           if "users.yaml" in path.read_text())
-        assert mentions == ["startup.py"]      # only its start-up warning
+        assert mentions == []
 
 
 class TestNameLimit:

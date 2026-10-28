@@ -64,7 +64,7 @@ def _scheduled_sync(ctx, monkeypatch, orientation: str, profiles=None) -> None:
     config.last_sync_at = None
     ctx.profile_sync_config_repo.save(config)
 
-    service = ctx.get_github_sync_service()
+    service = ctx.github_sync_service
 
     def _profiles(owner, repo, branch, path, *args, paths=None, **kw):
         # A test that marks a run Ready passes the profiles it seeded, so this
@@ -166,7 +166,7 @@ class TestScheduledSyncRefreshesInstruments:
 
         # A fetch that returns no instruments is refused by the
         # destructive-replace guard; nothing in the database changes.
-        service = ctx.get_github_sync_service()
+        service = ctx.github_sync_service
         monkeypatch.setattr(service, "_fetch_instruments", lambda *a, **k: ([], []))
         config = ctx.profile_sync_config_repo.get()
         config.last_sync_at = None

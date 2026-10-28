@@ -82,11 +82,6 @@ class SampleApiConfig:
 
     base_url: str = ""  # e.g. "https://lims.example.com/api"
     enabled: bool = False
-    # True when the document this was read from still holds a key an older
-    # SeqSetup stored. The key itself is not kept: only the admin page's
-    # notice needs to know it is there, and saving the page removes it.
-    legacy_api_key_stored: bool = False
-
     def effective_api_key(self) -> str:
         """The api-key to send, from ``SEQSETUP_LIMS_API_KEY`` and nowhere else.
 
@@ -150,13 +145,7 @@ class SampleApiConfig:
         return self.field_mappings.get(seqsetup_field, seqsetup_field)
 
     def to_dict(self) -> dict:
-        """Convert to dictionary for MongoDB storage.
-
-        No ``api_key``: the repository replaces the whole document, so saving
-        the settings page removes a key an older version left there.
-        ``legacy_api_key_stored`` is read from the document, never written to
-        it.
-        """
+        """Store endpoint settings; the API key comes only from the environment."""
         return {
             "base_url": self.base_url,
             "enabled": self.enabled,
@@ -165,10 +154,9 @@ class SampleApiConfig:
 
     @classmethod
     def from_dict(cls, data: dict) -> "SampleApiConfig":
-        """Create from dictionary. A stored api-key is noted, not kept."""
+        """Create from dictionary."""
         return cls(
             base_url=data.get("base_url", ""),
             enabled=data.get("enabled", False),
             field_mappings=data.get("field_mappings", {}),
-            legacy_api_key_stored=bool(data.get("api_key")),
         )

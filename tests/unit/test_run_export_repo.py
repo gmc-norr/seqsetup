@@ -66,16 +66,15 @@ class TestTheRepositoryIsRequired:
     """A missing repository must not let a reader fall through to another
     path: it is in the registry and on the context, not Optional."""
 
-    def test_the_registry_builds_it(self):
-        from seqsetup.startup import _REPO_REGISTRY
-        assert _REPO_REGISTRY["run_export"] is RunExportRepository
-
-    def test_the_context_requires_it(self):
-        import dataclasses
+    def test_the_context_builds_the_export_repository(self):
         from seqsetup.context import AppContext
-        field = {f.name: f for f in dataclasses.fields(AppContext)}["run_export_repo"]
-        assert field.default is dataclasses.MISSING, "an optional repository can be None"
-        assert "Optional" not in str(field.type)
+        ctx = AppContext(mongomock.MongoClient()["context"])
+        assert isinstance(ctx.run_export_repo, RunExportRepository)
+
+    def test_the_context_requires_a_database(self):
+        from seqsetup.context import AppContext
+        with pytest.raises(TypeError):
+            AppContext()
 
 
 class TestARunsFilesCanBeFoundByRun:

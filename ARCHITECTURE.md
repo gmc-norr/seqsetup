@@ -33,6 +33,19 @@ for the full rationale.)
 7. Every HTML route: `response_class=HTMLResponse`.
 8. HTMX swap fragments share URLs with their full-page counterparts — `Depends(is_htmx_request)` distinguishes.
 
+## Application context
+
+`app.py` creates one `AppContext(db)` and stores it on `app.state.ctx`.
+Every repository is initialized there; feature switches live in settings,
+so routes do not handle missing repositories. `Depends(get_ctx)` reads the
+same context from the request's app. Login routes, authentication middleware,
+the JSON API and the sync scheduler use that instance too.
+
+Index assignment goes through `services/index_assignment.py:assign_index`:
+assign the index, apply kit defaults and recalculate cycles together. Routes
+check the shown rows, kit fingerprint and read-pattern compatibility before
+entering `saving_run`; the shared operation performs no database writes.
+
 ## Authorization & access model
 
 SeqSetup is **single-tenant by design**: any authenticated user with the

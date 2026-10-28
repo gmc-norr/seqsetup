@@ -300,14 +300,11 @@ class TestIndexKitValidation:
         with pytest.raises(ValueError, match="adapter_read2"):
             kit.adapter_read2 = "not-dna!"
 
-    def test_from_dict_recovers_invalid_adapter(self):
-        # A legacy kit stored with a non-DNA adapter must still load (drop to
-        # None + log) rather than raise and make every run referencing it
-        # unloadable — mirrors the default_read*_override recovery.
+    def test_from_dict_refuses_invalid_adapter(self):
         data = IndexKit(name="k").to_dict()
         data["adapter_read1"] = "NOT-DNA"
-        kit = IndexKit.from_dict(data)
-        assert kit.adapter_read1 is None
+        with pytest.raises(ValueError, match="adapter_read1"):
+            IndexKit.from_dict(data)
 
 
 class TestSampleValidation:

@@ -15,7 +15,6 @@ from ..data.instruments import (
     standard_i5_workflow,
 )
 from ..models.sequencing_run import RunCycles, RunStatus
-from ..startup import get_instrument_config_repo
 from ..templating import render
 from ..services.run_history import record_run_created_safe
 from ..services import edit_locks
@@ -68,7 +67,7 @@ def wizard_step1(
     if not edit_locks.state(ctx.edit_lock_repo, run.id, get_username(request)).mine:
         return RedirectResponse(f"/runs/{run.id}", status_code=303)
 
-    instrument_config = get_instrument_config_repo().get()
+    instrument_config = ctx.instrument_config
     instruments = get_enabled_instruments(instrument_config)
     if all(inst["platform"] != run.instrument_platform for inst in instruments):
         # Always show the run's own instrument, marked, so the select never

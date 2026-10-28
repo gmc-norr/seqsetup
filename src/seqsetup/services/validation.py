@@ -1351,17 +1351,6 @@ class ValidationService:
             )
         ]
 
-    # -------------------------------------------------------------------------
-    # Backward compatibility: expose validator classes and methods
-    # -------------------------------------------------------------------------
-
-    # Re-export for backward compatibility
-    validate_index_collisions = IndexCollisionValidator.validate_index_collisions
-    validate_index_collision_groups = IndexCollisionValidator.validate_index_collision_groups
-    calculate_index_distances = IndexCollisionValidator.calculate_index_distances
-    validate_dark_cycles = ColorAnalysisValidator.validate_dark_cycles
-    build_dark_cycle_info = ColorAnalysisValidator.build_dark_cycle_info
-    calculate_color_balance = ColorAnalysisValidator.calculate_color_balance
     @classmethod
     def _validate_samples_have_test_version(
         cls,
@@ -1391,9 +1380,3 @@ class ValidationService:
                 sample_names=missing,
             )
         ]
-
-    validate_application_profiles = ApplicationProfileValidator.validate_application_profiles
-
-    # Re-export constants
-    I7_ONLY_MIN_DISTANCE = IndexCollisionValidator.I7_ONLY_MIN_DISTANCE
-    COMBINED_MIN_DISTANCE = IndexCollisionValidator.COMBINED_MIN_DISTANCE

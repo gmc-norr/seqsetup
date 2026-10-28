@@ -43,7 +43,6 @@ from ..services import edit_locks, run_turns
 from ..services.audit_log import audit
 from ..services.edit_locks import EditLockRefused
 from ..services.run_history import record_run_updated
-from ..startup import get_app_context
 from .utils import get_username
 
 
@@ -53,10 +52,9 @@ from .utils import get_username
 # ---------------------------------------------------------------------------
 
 
-def get_ctx() -> AppContext:
-    """Return the singleton AppContext. Cached at startup; the dep just
-    fetches it each request."""
-    return get_app_context()
+def get_ctx(request: Request) -> AppContext:
+    """Return this application's shared context."""
+    return request.app.state.ctx
 
 
 # ---------------------------------------------------------------------------

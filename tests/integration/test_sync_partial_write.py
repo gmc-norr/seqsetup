@@ -139,7 +139,7 @@ class TestASyncThatStopsWhileWritingPausesMarkReady:
         assert ok, message
         run = _wgs_draft(ctx, "sync-app-write")
 
-        _fail_save(monkeypatch, ctx.get_github_sync_service().app_profile_repo)
+        _fail_save(monkeypatch, ctx.github_sync_service.app_profile_repo)
         ok, message, _ = _sync(ctx, monkeypatch)
 
         assert ok is False
@@ -154,7 +154,7 @@ class TestASyncThatStopsWhileWritingPausesMarkReady:
         assert ok, message
         run = _wgs_draft(ctx, "sync-test-write")
 
-        _fail_save(monkeypatch, ctx.get_github_sync_service().test_profile_repo,
+        _fail_save(monkeypatch, ctx.github_sync_service.test_profile_repo,
                    when=lambda profile: profile.version == "1.2.0")
         ok, _message, _ = _sync(ctx, monkeypatch)
 
@@ -173,7 +173,7 @@ class TestASyncThatStopsWhileWritingPausesMarkReady:
         assert ok, message
         run = _wgs_draft(ctx, "sync-test-write-apps-refused")
 
-        _fail_save(monkeypatch, ctx.get_github_sync_service().test_profile_repo)
+        _fail_save(monkeypatch, ctx.github_sync_service.test_profile_repo)
         ok, message, _ = _fake_github(ctx, monkeypatch, dict(TEST_FILES),
                                       app_files={**APP_FILES, "Bad.yaml": ""}).sync()
 
@@ -192,7 +192,7 @@ class TestASyncThatStopsWhileWritingPausesMarkReady:
         assert ok, message
         run = _wgs_draft(ctx, "sync-instrument-write-profiles-refused")
 
-        _fail_save(monkeypatch, ctx.get_github_sync_service().instrument_definition_repo)
+        _fail_save(monkeypatch, ctx.github_sync_service.instrument_definition_repo)
         ok, message, _ = _fake_github(
             ctx, monkeypatch, {**TEST_FILES, "Empty.yaml": ""},
             app_files={**APP_FILES, "Bad.yaml": ""}, instrument_files=GOOD_FILES).sync()
@@ -207,7 +207,7 @@ class TestASyncThatStopsWhileWritingPausesMarkReady:
         _app, ctx, _db = fresh_app
         _scheduled_sync(ctx, monkeypatch, "reverse-complement")
 
-        _fail_save(monkeypatch, ctx.get_github_sync_service().instrument_definition_repo)
+        _fail_save(monkeypatch, ctx.github_sync_service.instrument_definition_repo)
         resp = logged_in_client.post("/admin/config-sync/sync", headers=ORIGIN)
         assert resp.status_code == 200
         assert ctx.instrument_definition_repo.collection.count_documents({}) == 0
@@ -225,7 +225,7 @@ class TestThePauseEnds:
         ok, message, _ = _sync(ctx, monkeypatch)
         assert ok, message
         run = _wgs_draft(ctx, "sync-lifted")
-        restore = _fail_save(monkeypatch, ctx.get_github_sync_service().app_profile_repo)
+        restore = _fail_save(monkeypatch, ctx.github_sync_service.app_profile_repo)
         ok, _message, _ = _sync(ctx, monkeypatch)
         assert ok is False
         restore()
@@ -291,7 +291,7 @@ class TestThePauseIsKeptApart:
         ok, message, _ = _sync(ctx, monkeypatch)
         assert ok, message
         run = _wgs_draft(ctx, "sync-settings-saved")
-        _fail_save(monkeypatch, ctx.get_github_sync_service().app_profile_repo)
+        _fail_save(monkeypatch, ctx.github_sync_service.app_profile_repo)
         ok, _message, _ = _sync(ctx, monkeypatch)
         assert ok is False
 
@@ -383,7 +383,7 @@ class TestALaterSyncMustWriteWhatWasLeftIncomplete:
         ok, message, _ = _sync(ctx, monkeypatch)
         assert ok, message
         run = _wgs_draft(ctx, "sync-left-incomplete")
-        restore = _fail_save(monkeypatch, ctx.get_github_sync_service().test_profile_repo,
+        restore = _fail_save(monkeypatch, ctx.github_sync_service.test_profile_repo,
                              when=lambda p: p.version == "1.2.0")
         ok, _message, _ = _sync(ctx, monkeypatch)
         assert ok is False
@@ -419,7 +419,7 @@ class TestALaterSyncMustWriteWhatWasLeftIncomplete:
         _app, ctx, _db = fresh_app
         _scheduled_sync(ctx, monkeypatch, "reverse-complement")
         restore = _fail_save(monkeypatch,
-                             ctx.get_github_sync_service().instrument_definition_repo)
+                             ctx.github_sync_service.instrument_definition_repo)
         logged_in_client.post("/admin/config-sync/sync", headers=ORIGIN)
         restore()
         assert ctx.instrument_definition_repo.collection.count_documents({}) == 0
@@ -445,7 +445,7 @@ class TestALaterSyncMustWriteWhatWasLeftIncomplete:
         _app, ctx, _db = fresh_app
         _scheduled_sync(ctx, monkeypatch, "reverse-complement")
         restore = _fail_save(monkeypatch,
-                             ctx.get_github_sync_service().instrument_definition_repo)
+                             ctx.github_sync_service.instrument_definition_repo)
         logged_in_client.post("/admin/config-sync/sync", headers=ORIGIN)
         restore()
         assert ctx.profile_sync_config_repo.writing_since() is not None
@@ -464,7 +464,7 @@ class TestAFailedDeleteOrKitWrite:
         ok, message, _ = _sync(ctx, monkeypatch)
         assert ok, message
         run = _wgs_draft(ctx, "sync-delete-failed")
-        repo = ctx.get_github_sync_service().app_profile_repo
+        repo = ctx.github_sync_service.app_profile_repo
 
         def delete_all():
             raise AutoReconnect("connection reset by peer (injected)")
@@ -516,7 +516,7 @@ class TestADisabledInstrumentStaysDisabled:
         config.sync_instruments_enabled = True
         config.sync_index_kits_enabled = False
         ctx.profile_sync_config_repo.save(config)
-        service = ctx.get_github_sync_service()
+        service = ctx.github_sync_service
         monkeypatch.setattr(service, "_fetch_profiles_recursive", lambda *a, **k: [])
         monkeypatch.setattr(service, "_fetch_instruments",
                             lambda *a, **k: ([_instrument("forward"), other()], []))
@@ -553,7 +553,7 @@ class TestADisabledInstrumentStaysDisabled:
         config.sync_instruments_enabled = True
         config.sync_index_kits_enabled = False
         ctx.profile_sync_config_repo.save(config)
-        service = ctx.get_github_sync_service()
+        service = ctx.github_sync_service
         monkeypatch.setattr(service, "_fetch_profiles_recursive", lambda *a, **k: [])
         monkeypatch.setattr(service, "_fetch_instruments", lambda *a, **k: (
             [_instrument("forward"), named("Other", "OtherSeq"), named("Third", "ThirdSeq")], []))
@@ -597,7 +597,7 @@ class TestTheSchedulerTriesAgainSoon:
         config.sync_interval_minutes = 60
         config.last_sync_at = utcnow() - timedelta(minutes=minutes_ago)
         ctx.profile_sync_config_repo.save(config)
-        return (ProfileSyncScheduler(ctx.get_github_sync_service(), ctx.profile_sync_config_repo),
+        return (ProfileSyncScheduler(ctx.github_sync_service, ctx.profile_sync_config_repo),
                 ctx.profile_sync_config_repo.get())
 
     def test_five_minutes_after_a_sync_that_stopped(self, fresh_app):
