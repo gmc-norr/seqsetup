@@ -67,7 +67,7 @@ a model or service layer where it cannot be forgotten.
 - All non-public routes require authentication — never add unprotected routes.
 - Admin routes must use `require_admin_dep` (from `routes/dependencies.py`) as a router-level dependency — it raises HTTP 403 for non-admin users.
 - Index kit upload requires admin — standard users cannot upload index kits.
-- API routes require Bearer token auth — tokens stored as bcrypt hashes, never log or expose plaintext.
+- API routes require Bearer token auth — tokens stored as bcrypt hashes, never log or expose plaintext. A token is checked on two threads of its own (`_TOKEN_CHECKS` in `api/deps.py`, an async dependency), never on the request workers every page needs: one address's burst of wrong tokens, each a bcrypt, held up every page for seconds (review 2026-10-28, C9; `tests/unit/test_api_token_checks_keep_off_page_workers.py`).
 - Access the authenticated user via `req.scope.get("auth")`, API token via `req.scope.get("api_token")`.
 - **A directory login lasts only while directory sign-in is on.** `web_sessions.resolve` takes a required `directory_on` and ends an LDAP or Active Directory login when sign-in is Local (`directory_sign_in_on`), on every request, however sign-in was switched: Admin > Authentication and `pixi run use-local-sign-in` once left every open directory login working, admin role included, until it timed out (review 2026-10-28, D13; `tests/integration/test_directory_logins_end_with_directory_sign_in.py`).
 
