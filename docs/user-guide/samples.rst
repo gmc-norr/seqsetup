@@ -114,7 +114,10 @@ whole paste). A row with a version but no test is marked **Look** with
 *"A test version needs a test."*, and blocks the whole paste too. Nothing is written to the run until you select the **Add**
 button below the table (it names how many it will add, e.g. **Add 3
 samples**); going back to **Edit paste** discards nothing you have not
-already added.
+already added. **Add** adds exactly what the preview showed: if the run
+changed since the preview -- a sample deleted or added in another tab, say --
+it adds nothing and says *"The run changed since the preview, so nothing was
+added: preview the paste again."*
 
 A file is read up to 10 MB, and **Edit paste** puts all of it back into the
 box, so pressing **Preview** again reads up to 10 MB from the box. The two

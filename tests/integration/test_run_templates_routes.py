@@ -7,7 +7,7 @@ import pytest
 from seqsetup.models.run_template import RunTemplate
 from seqsetup.models.sequencing_run import RunStatus
 
-from .conftest import nothing_stored, seed_stored_exports
+from .conftest import add_pasted, nothing_stored, seed_stored_exports
 
 
 def _origin() -> dict:
@@ -21,10 +21,7 @@ def _create_run(client) -> str:
 
 
 def _add_sample(client, run_id, sample_id="S1"):
-    r = client.post(
-        f"/runs/{run_id}/samples/bulk", data={"paste_data": sample_id, "lanes": "1"},
-        headers=_origin()
-    )
+    r = add_pasted(client, run_id, {"paste_data": sample_id, "lanes": "1"}, _origin())
     assert r.status_code == 200
 
 

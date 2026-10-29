@@ -37,7 +37,7 @@ class TestLoginUserSessionFixationDefence:
         sess: dict = {}
         repo = _repo()
         _login_user(sess, _user("alice", UserRole.ADMIN), repo, NOW, POLICY)
-        user = web_sessions.resolve(repo, None, sess["sid"], NOW, POLICY)
+        user = web_sessions.resolve(repo, None, sess["sid"], NOW, POLICY, directory_on=lambda: True)
         assert (user.username, user.role) == ("alice", UserRole.ADMIN)
 
     def test_each_login_gets_a_new_ticket(self):

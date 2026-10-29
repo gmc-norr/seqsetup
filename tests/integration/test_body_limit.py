@@ -4,6 +4,8 @@ anonymous login could still send 1000 fields of 1 MB. Every route takes at
 most 2 MB; the paste preview, which reads a file of up to 10 MB, takes 11 MB;
 its Add form, which may send 20 MB back, takes 21 MB. A larger body gets 413."""
 
+from .conftest import add_pasted
+
 MB = 1024 * 1024
 _ORIGIN = {"Origin": "http://testserver"}
 
@@ -68,8 +70,8 @@ class TestARefusedRequestChangesNothing:
             self, logged_in_client, fresh_app):
         _app, ctx, _db = fresh_app
         run_id = _create_run(logged_in_client)
-        added = logged_in_client.post(f"/runs/{run_id}/samples/bulk", headers=_ORIGIN,
-                                      data={"paste_data": "S001\tWGS", "lanes": "1"})
+        added = add_pasted(logged_in_client, run_id, {"paste_data": "S001\tWGS", "lanes": "1"},
+                           _ORIGIN)
         assert added.status_code == 200
         run = ctx.run_repo.get_by_id(run_id)
         response = logged_in_client.post(

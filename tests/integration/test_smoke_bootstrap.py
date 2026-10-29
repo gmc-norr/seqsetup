@@ -6,7 +6,7 @@ needs surgery before the other tests are worth writing.
 """
 
 import json
-from .conftest import hold_edit_lock
+from .conftest import add_pasted, hold_edit_lock
 
 
 def test_app_boots(fresh_app):
@@ -577,11 +577,8 @@ def test_sample_add_emits_audit(logged_in_client, fresh_app, monkeypatch):
     ctx.run_repo.save(run)
     hold_edit_lock(ctx, run.id)
 
-    response = logged_in_client.post(
-        f"/runs/{run.id}/samples/bulk",
-        data={"paste_data": "S1", "lanes": "1"},
-        headers={"Origin": "http://testserver"},
-    )
+    response = add_pasted(logged_in_client, run.id, {"paste_data": "S1", "lanes": "1"},
+                          {"Origin": "http://testserver"})
     assert response.status_code == 200
     assert any(c.get("event") == "sample.bulk_added" for c in captured), (
         f"Expected sample.bulk_added in audit; got events: {[c.get('event') for c in captured]}"

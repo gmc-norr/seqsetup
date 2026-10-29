@@ -6,7 +6,7 @@ import pytest
 
 from .test_sheet_followups import _SYNC_LOGGER, _Messages, _app_profile_yaml
 from .test_group_a3 import profiles  # noqa: F401 (a fixture: a test A3T, its BCLConvert profile, NovaSeq X)
-from .conftest import hold_edit_lock, nothing_stored, stored_export
+from .conftest import hold_edit_lock, nothing_stored, paste_plan, stored_export
 
 
 def _test_yaml(version: str, test: str = "WGS") -> str:
@@ -404,6 +404,8 @@ class TestAPasteCarriesVersions:
         data = {"paste_data": text, "lanes": ["1"], "default_test_id": default_test}
         if default_version is not None:
             data["default_test_version"] = default_version
+        if action == "bulk":
+            data["plan"] = paste_plan(client, run_id, data, ORIGIN, required=False)
         return client.post(f"/runs/{run_id}/samples/{action}", data=data, headers=ORIGIN)
 
     def _versions(self, ctx, run_id):

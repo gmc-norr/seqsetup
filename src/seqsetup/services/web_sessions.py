@@ -16,8 +16,9 @@ import os
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Mapping, Optional
+from typing import Callable, Mapping, Optional
 
+from ..models.auth_config import AuthMethod
 from ..models.user import User
 from ..models.web_session import WebSession
 
@@ -88,11 +89,21 @@ def start(sessions, user: User, now: datetime, policy: SessionPolicy) -> str:
     return ticket
 
 
+def directory_sign_in_on(auth_configs) -> bool:
+    """Whether a directory login may be used: sign-in is LDAP or Active
+    Directory now."""
+    return auth_configs.get().auth_method in (AuthMethod.LDAP, AuthMethod.ACTIVE_DIRECTORY)
+
+
 def resolve(sessions, users, ticket: str, now: datetime,
-            policy: SessionPolicy, *, in_use: bool = True) -> Optional[User]:
+            policy: SessionPolicy, *, directory_on: Callable[[], bool],
+            in_use: bool = True) -> Optional[User]:
     """The logged-in user for ``ticket``, or None. Database errors propagate.
     ``in_use=False`` checks the login without counting the request as use,
-    so it does not hold off the idle limit (the edit lock's heartbeat)."""
+    so it does not hold off the idle limit (the edit lock's heartbeat).
+    A directory login ends when ``directory_on()`` says directory sign-in is
+    off: switching sign-in to Local once left every one open, admin role
+    included, until it timed out (review 2026-10-28, D13)."""
     sid = ticket_id(ticket)
     row = sessions.get(sid)
     if row is None:
@@ -109,6 +120,9 @@ def resolve(sessions, users, ticket: str, now: datetime,
             sessions.delete(sid)
             return None
         user = current.to_user()
+    elif not directory_on():
+        sessions.delete(sid)
+        return None
     if in_use:
         sessions.touch(sid, now)
     return user

@@ -7,12 +7,21 @@ objects — FastAPI turns those into the right status codes and the
 exception handler logs/audits centrally.
 """
 
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
+
 from fastapi import HTTPException, Request, status
 
 from ..context import AppContext
 from ..models.api_token import ApiToken
 from ..rate_limit import client_identity, get_api_limiter
 from ..services.audit_log import audit
+
+# A wrong token costs a bcrypt. Checked on the request workers every page
+# needs, one address's burst of wrong tokens, inside the rate limit, held up
+# every signed-in user's page for seconds (review 2026-10-28, C9), so token
+# checks get two threads of their own.
+_TOKEN_CHECKS = ThreadPoolExecutor(max_workers=2, thread_name_prefix="seqsetup-token-check")
 
 
 def make_bearer_auth(ctx: AppContext):
@@ -27,7 +36,13 @@ def make_bearer_auth(ctx: AppContext):
     per-IP *before* the bcrypt check so a credential-stuffing probe with
     rotating tokens can't burn CPU.
     """
-    def _dep(request: Request) -> ApiToken:
+    def _check(token_str: str, ip: str):
+        token = ctx.api_token_repo.verify_token(token_str)
+        if token is None:
+            audit("api.auth.failure", actor="", outcome="failure", ip=ip)
+        return token
+
+    async def _dep(request: Request) -> ApiToken:
         # Per-IP rate limit — same limiter used by the legacy middleware.
         ip = client_identity(request)
         ok, retry = get_api_limiter().allow(f"api-ip:{ip}")
@@ -46,9 +61,9 @@ def make_bearer_auth(ctx: AppContext):
                 headers={"WWW-Authenticate": 'Bearer realm="seqsetup"'},
             )
         token_str = auth_header[7:]
-        token = ctx.api_token_repo.verify_token(token_str)
+        token = await asyncio.get_running_loop().run_in_executor(
+            _TOKEN_CHECKS, _check, token_str, ip)
         if token is None:
-            audit("api.auth.failure", actor="", outcome="failure", ip=ip)
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid Bearer token",

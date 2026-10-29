@@ -4,13 +4,16 @@
 
    The Add form carries the exact previewed text; /samples/bulk reads it
    again and re-applies every blocking rule, so this page shows, it never
-   decides. Alpine only toggles between this preview and the refilled form.
+   decides. The form also carries the plan's signature, and Add saves only
+   that plan (review 2026-10-28, B8). Alpine only toggles between this
+   preview and the refilled form.
 
    Inputs:
      run, test_profiles, num_lanes — as for runs/_paste_form.html
      paste:      _PasteInput — text, lanes, default_test, file_name, default_version
      preview:    PastePreview | None — None when the text could not be read
      read_error: str — the parser's message when preview is None
+     plan:       str — the plan signature Add must send; empty when nothing can be added
      line_count: int
      cap:        int — most samples a run may hold
 #}
@@ -134,6 +137,7 @@
                 {% for lane in paste.lanes %}<input type="hidden" name="lanes" value="{{ lane }}">{% endfor %}
                 <input type="hidden" name="default_test_id" value="{{ paste.default_test }}">
                 <input type="hidden" name="default_test_version" value="{{ paste.default_version }}">
+                <input type="hidden" name="plan" value="{{ plan }}">
                 <button type="submit" class="btn btn-primary">Add {{ preview.to_add }} sample{{ '' if preview.to_add == 1 else 's' }}</button>
             </form>
             {% else %}

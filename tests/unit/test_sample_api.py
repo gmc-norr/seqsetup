@@ -463,6 +463,8 @@ def lims_wire(monkeypatch):
         return sock
 
     monkeypatch.setenv("SEQSETUP_LIMS_MIN_INTERVAL_MS", "0")
+    # _get sends a key, which goes only to the server the operator names.
+    monkeypatch.setenv("SEQSETUP_LIMS_HOST", "lims.example.org")
     monkeypatch.setattr(sample_api_module, "_validate_url", lambda url: [_PUBLIC_IP])
     monkeypatch.setattr(sample_api_module.socket, "create_connection", create_connection)
     monkeypatch.setattr(ssl.SSLContext, "wrap_socket", wrap_socket)

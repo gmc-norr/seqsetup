@@ -34,7 +34,8 @@ SHOWN_VALUE_FIELDS = {
 
 # Each route here reads none of them, and why it need not.
 NEED_NO_SHOWN_VALUE = {
-    "add_bulk_samples": "a paste adds new rows; changes no row the page showed",
+    "add_bulk_samples": ("a paste adds new rows, and only the plan its preview showed "
+                         "(the plan signature)"),
     "preview_paste": "saves nothing",
     "import_worklist_samples": ("adds new rows, and only the plan its preview showed "
                                 "(the plan signature)"),

@@ -8,7 +8,7 @@ Covers the core HTMX flows that build up a run from blank to ready:
 """
 
 from .page_shows import shown_indexes, shown_mismatches, shown_override_cycles, shown_setting, shown_tests
-from .conftest import nothing_stored, run_version, seed_stored_exports, stored_export
+from .conftest import add_pasted, nothing_stored, paste_plan, run_version, seed_stored_exports, stored_export
 
 
 def _origin() -> dict:
@@ -127,11 +127,8 @@ class TestNoRouteRenamesASample:
     def test_a_rename_post_is_not_a_route_and_changes_nothing(self, logged_in_client, fresh_app):
         _app, ctx, _db = fresh_app
         run_id = _create_run(logged_in_client)
-        assert logged_in_client.post(
-            f"/runs/{run_id}/samples/bulk",
-            data={"paste_data": "S001", "lanes": "1"},
-            headers=_origin(),
-        ).status_code == 200
+        assert add_pasted(logged_in_client, run_id, {"paste_data": "S001", "lanes": "1"},
+                          _origin()).status_code == 200
         before = ctx.run_repo.get_by_id(run_id).to_dict()
         sample_uuid = before["samples"][0]["id"]
 
@@ -155,11 +152,8 @@ class TestUpdateSampleSettingsPartialUpdate:
         run_id = _create_run(logged_in_client)
         # Add a sample with explicit index sequences so override_cycles can
         # be computed when blank is submitted.
-        response = logged_in_client.post(
-            f"/runs/{run_id}/samples/bulk",
-            data={"paste_data": "S001", "lanes": "1"},
-            headers=_origin(),
-        )
+        response = add_pasted(logged_in_client, run_id, {"paste_data": "S001", "lanes": "1"},
+                              _origin())
         assert response.status_code == 200
         run = ctx.run_repo.get_by_id(run_id)
         sample = run.samples[0]
@@ -245,16 +239,23 @@ class TestBulkPasteSizeCap:
         add_form = add_form.split(">", 1)[0]
         assert 'hx-encoding="multipart/form-data"' in add_form
 
+    @staticmethod
+    def _add_from_a_file_preview(client, run_id, file_text, sent):
+        """Preview ``file_text`` as an uploaded file, then press Add, whose
+        form sends the text back (as ``sent``), as the page does."""
+        plan = paste_plan(client, run_id, {}, _origin(),
+                          files={"sample_file": ("big.csv", file_text.encode(), "text/csv"),
+                                 "lanes": (None, "1")})
+        return client.post(f"/runs/{run_id}/samples/bulk", headers=_origin(),
+                           files={"paste_data": (None, sent), "lanes": (None, "1"),
+                                  "plan": (None, plan)})
+
     def test_add_takes_a_file_over_a_megabyte(self, logged_in_client, fresh_app):
         _app, ctx, _db = fresh_app
         run_id = _create_run(logged_in_client)
         text = self._wide_file(4500)
         assert len(text) > 1024 * 1024
-        response = logged_in_client.post(
-            f"/runs/{run_id}/samples/bulk",
-            files={"paste_data": (None, text), "lanes": (None, "1")},
-            headers=_origin(),
-        )
+        response = self._add_from_a_file_preview(logged_in_client, run_id, text, text)
         assert response.status_code == 200, response.text[:300]
         assert len(ctx.run_repo.get_by_id(run_id).samples) == 4500
 
@@ -267,11 +268,7 @@ class TestBulkPasteSizeCap:
         text = "Sample_ID,Comment\n" + "".join(f"W{i:05d},{comment}\n" for i in range(4000))
         sent = text.replace("\n", "\r\n")
         assert len(text) <= 10 * 1024 * 1024 < len(sent)
-        response = logged_in_client.post(
-            f"/runs/{run_id}/samples/bulk",
-            files={"paste_data": (None, sent), "lanes": (None, "1")},
-            headers=_origin(),
-        )
+        response = self._add_from_a_file_preview(logged_in_client, run_id, text, sent)
         assert response.status_code == 200, response.text[:300]
         assert len(ctx.run_repo.get_by_id(run_id).samples) == 4000
 
@@ -405,11 +402,8 @@ class TestBulkHandlersReachRoutes:
     def _setup_two_samples(self, logged_in_client, fresh_app):
         _app, ctx, _db = fresh_app
         run_id = _create_run(logged_in_client)
-        assert logged_in_client.post(
-            f"/runs/{run_id}/samples/bulk",
-            data={"paste_data": "S1\nS2", "lanes": "1"},
-            headers=_origin(),
-        ).status_code == 200
+        assert add_pasted(logged_in_client, run_id, {"paste_data": "S1\nS2", "lanes": "1"},
+                          _origin()).status_code == 200
         run = ctx.run_repo.get_by_id(run_id)
         return ctx, run_id, [s.id for s in run.samples]
 

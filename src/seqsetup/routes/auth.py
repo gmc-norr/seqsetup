@@ -99,7 +99,8 @@ def make_router(ctx: AppContext) -> APIRouter:
             try:
                 live = web_sessions.resolve(
                     ctx.web_session_repo, ctx.local_user_repo,
-                    sid, web_sessions.utcnow(), web_sessions.current_policy())
+                    sid, web_sessions.utcnow(), web_sessions.current_policy(),
+                    directory_on=lambda: web_sessions.directory_sign_in_on(ctx.auth_config_repo))
             except Exception:
                 logger.warning("Could not check the login on the login page", exc_info=True)
                 live = None
