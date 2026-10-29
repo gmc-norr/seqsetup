@@ -137,6 +137,7 @@ a model or service layer where it cannot be forgotten.
 - **URLs are validated before fetching.** Hostnames are DNS-resolved and any resolved IP that is loopback, link-local, RFC1918 private, multicast, reserved, or unspecified is refused — this blocks SSRF pivots into the host's own networks. An operator whose LIMS lives on a private corporate network lists the networks it may be on in `SEQSETUP_LIMS_ALLOWED_NETS` (comma-separated CIDR); an address is allowed when it is public or lies inside a listed network. Link-local (`169.254.0.0/16`, `fe80::/10` — cloud instance metadata), multicast, unspecified and reserved addresses stay refused however they are listed, and a list that is not valid CIDR or that overlaps one of those ranges at all stops start-up (`check_lims_allowed_nets` in `services/sample_api.py`, called from `app.py`). Loopback is the one exception to that overlap rule: a network wholly inside `127.0.0.0/8` or `::1/128` may be listed (Python reads `::1` as reserved, so there is no narrower network to list), and loopback is refused whenever it is not listed. The removed `SEQSETUP_LIMS_ALLOW_PRIVATE_NETS` stops start-up while it is set at all. Plain HTTP is separately gated by `SEQSETUP_LIMS_ALLOW_HTTP=1`; production uses HTTPS exclusively so the api-key is not sent in clear.
 - API responses are size-limited (10 MB) to prevent memory exhaustion.
 - **The api-key is never shown, and a broken one is never sent.** A key holding CR, LF or any other control character cannot go in a header: `http.client` raises a `ValueError` that quotes the whole value, and that text reached the run page (any user), the admin page, Admin > Logs and the container log. `check_lims_api_key()` (`services/sample_api.py`, called from `app.py` beside `check_lims_allowed_nets`) stops the start naming `SEQSETUP_LIMS_API_KEY` and never its value; `_api_get` refuses such a key before it resolves a name or opens a socket (`API_KEY_REFUSED`); and a `ValueError` from `conn.request` becomes `HEADER_VALUE_REFUSED`, raised `from None` so no traceback up the stack carries the value. The key is never stripped silently.
+- **The api-key goes to one server only.** An admin types the LIMS address, so without a pin an admin account, or a session someone took over, could point it at a server of their own and read the key off the next request (review 2026-10-28, D14). The operator names the LIMS server in `SEQSETUP_LIMS_HOST`, as the address writes its host (no scheme, port or path); `_refuse_another_host` (`services/sample_api.py`, first step of `_api_get`, audited `lims.url_blocked` like a URL refusal) refuses any other host before its name is resolved, and a key while no host is named (`KEY_WITHOUT_HOST_REFUSED`). `check_lims_host()`, called from `app.py`, stops the start while the key is set and the host is not, or while the host is not a plain name; neither message quotes a value.
 - **The worksheet list is whole or says so.** `worklists_url` asks for `page_size=WORKSHEET_PAGE_SIZE` (200, `models/sample_api_config.py`); with no page size iGene answered its own default of 20 and nothing said so. `fetch_worklists` puts a line **first** in its `left_out` when the answer's `pagination` names a `total` larger than the page it holds (first because the worklist page shows ten warnings and counts the rest, and this is the one that must not be cut), and never asks for a second page: a list that moves between two requests could send one worksheet twice, which the duplicate-ID rule would then hide. A LIMS that answers a bare list behaves as before. The parameter's name and the size come from the mock's model of iGene (`tools/mock_igene_api.py`) and must be confirmed against the real one.
 
 ## Conventions
@@ -270,12 +271,16 @@ not set either):
 ```bash
 export SEQSETUP_LIMS_ALLOW_HTTP=1                     # mock LIMS speaks plain HTTP
 export SEQSETUP_LIMS_ALLOWED_NETS=127.0.0.1/32        # mock LIMS lives on localhost
+export SEQSETUP_LIMS_API_KEY=test-api-key-12345       # the mock's key
+export SEQSETUP_LIMS_HOST=127.0.0.1                   # the key goes to this host only
 ```
 
 On a host whose `localhost` resolves to `::1` (Fedora/RHEL and macOS
 defaults, and many container images), list IPv6 loopback too —
 `SEQSETUP_LIMS_ALLOWED_NETS=127.0.0.1/32,::1/128` — or write `127.0.0.1`
-in the LIMS URL instead of `localhost`.
+in the LIMS URL instead of `localhost`. The LIMS URL's host must be the one
+`SEQSETUP_LIMS_HOST` names, so write `http://127.0.0.1:8100/...` with the
+setting above.
 
 ## Run Status State Machine
 

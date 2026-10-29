@@ -42,7 +42,9 @@
                 <p class="text-xs text-slate-500">
                     Sent as the <code>api-key</code> header. It is set on the server, in the
                     <code>SEQSETUP_LIMS_API_KEY</code> environment variable, and cannot be set
-                    from this page.
+                    from this page. It goes only to the server named in
+                    <code>SEQSETUP_LIMS_HOST</code>, also set on the server: a Base URL with
+                    another host is refused.
                 </p>
 
             </div>

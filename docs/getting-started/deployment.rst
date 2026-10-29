@@ -526,6 +526,25 @@ If this is unset and the configured URL is cleartext, directory sign-in is
 refused (local fallback applies if it is on), and **Run Connection Test** on
 **Admin > Authentication** shows a message that names this variable.
 
+LIMS server name
+~~~~~~~~~~~~~~~~
+
+The LIMS api-key (``SEQSETUP_LIMS_API_KEY``) is sent to one server only: the
+one ``SEQSETUP_LIMS_HOST`` names, as the LIMS address on **Admin > Sample
+API** writes it -- the server's name alone, with no ``https://``, port or
+path:
+
+.. code-block:: bash
+
+   SEQSETUP_LIMS_API_KEY=<the key>            # from your LIMS
+   SEQSETUP_LIMS_HOST=lims.example.org        # the one server the key may go to
+
+A LIMS call to any other host is refused before its name is looked up, so an
+admin account, or a session someone took over, cannot point the LIMS address
+at another server and read the key. SeqSetup refuses to start while the key
+is set and ``SEQSETUP_LIMS_HOST`` is not, or while ``SEQSETUP_LIMS_HOST``
+holds anything but a plain server name.
+
 LIMS over plain HTTP or on a private network
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

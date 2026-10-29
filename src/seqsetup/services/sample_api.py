@@ -273,6 +273,83 @@ def check_lims_api_key() -> None:
         )
 
 
+# The one server the api-key may go to (review 2026-10-28, D14). An admin sets
+# the LIMS address on Admin > Sample API, so without it an admin account, or a
+# session someone took over, could point the address at a server of their own
+# and read the key off the next request. The operator names the LIMS server
+# beside the key, and a call to any other host is refused before its name is
+# resolved.
+LIMS_HOST_ENV = "SEQSETUP_LIMS_HOST"
+# A DNS name or an IPv4 address as a URL writes its host: no scheme, port,
+# path, user part, space, or dot at either end. An IPv6 address is read by
+# ipaddress, without its brackets, as urlparse gives a URL's host.
+_PLAIN_HOST = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\Z")
+KEY_WITHOUT_HOST_REFUSED = (
+    f"The LIMS API key is set but {LIMS_HOST_ENV} is not, so nothing was asked of the "
+    f"LIMS. An administrator must name the LIMS server in {LIMS_HOST_ENV}; the key is "
+    f"sent to that server only."
+)
+
+
+def _is_plain_host(value: str) -> bool:
+    if _PLAIN_HOST.match(value) and ".." not in value:
+        return True
+    if "%" in value:
+        return False
+    try:
+        ipaddress.IPv6Address(value)
+    except ValueError:
+        return False
+    return True
+
+
+def lims_host() -> str:
+    """The LIMS server the operator named, in lower case; "" when none."""
+    return os.environ.get(LIMS_HOST_ENV, "").lower()
+
+
+def check_lims_host() -> None:
+    """Stop the start when the api-key has no LIMS server named beside it, or
+    the name is not a plain host name.
+
+    Called from app.py beside the other start-up checks. Neither message
+    quotes a value: a key pasted into the wrong variable would otherwise
+    reach the container log.
+    """
+    host = os.environ.get(LIMS_HOST_ENV, "")
+    if host and not _is_plain_host(host):
+        raise RuntimeError(
+            f"{LIMS_HOST_ENV} must be the LIMS server's name alone, as the LIMS address "
+            f"writes it -- for example {LIMS_HOST_ENV}=lims.example.org -- with no "
+            f"https://, port, path, space or line break. Its value is not shown here."
+        )
+    if os.environ.get(API_KEY_ENV, "") and not host:
+        raise RuntimeError(
+            f"{API_KEY_ENV} is set but {LIMS_HOST_ENV} is not. Name the LIMS server "
+            f"there, as the LIMS address writes it (for example "
+            f"{LIMS_HOST_ENV}=lims.example.org), so the key is sent to that server only."
+        )
+
+
+def _refuse_another_host(url: str, api_key: str) -> None:
+    """Refuse a call to any host but the one ``SEQSETUP_LIMS_HOST`` names,
+    and a key sent while it names none. The start stops on a key with no host
+    (``check_lims_host``); this holds should the environment change under a
+    running process."""
+    host = lims_host()
+    if not host:
+        if api_key:
+            raise LimsUrlValidationError(KEY_WITHOUT_HOST_REFUSED)
+        return
+    hostname = (urlparse(url).hostname or "").lower()
+    if hostname != host:
+        raise LimsUrlValidationError(
+            f"Refusing to call LIMS at {hostname!r}: {LIMS_HOST_ENV} names {host!r} as "
+            f"the LIMS server, and nothing is sent to any other. Write the LIMS address "
+            f"with that server's name, or ask the operator to change {LIMS_HOST_ENV}."
+        )
+
+
 def check_lims_allowed_nets() -> None:
     """Stop the start when the LIMS network allow-list cannot be used.
 
@@ -485,6 +562,7 @@ def _api_get(url: str, api_key: str = "") -> dict | list:
     if api_key and api_key_is_unusable(api_key):
         raise SampleApiError(API_KEY_REFUSED)
     try:
+        _refuse_another_host(url, api_key)
         resolved_ips = _validate_url(url)
     except LimsUrlValidationError as exc:
         # SSRF / URL-policy refusal. Leave a forensic breadcrumb regardless

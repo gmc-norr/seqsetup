@@ -29,6 +29,16 @@ Configuring the connection
 
    When it is unset, requests carry no ``api-key`` header at all.
 
+   The key goes to **one server only**: the one the operator names in
+   ``SEQSETUP_LIMS_HOST``, written as **Base URL** writes it, with no
+   ``https://``, port or path (for example ``lims.example.com``). A request
+   to any other host is refused before its name is looked up, and the page
+   says which host the server's settings name. Without this, anyone who
+   could change **Base URL** could point it at a server of their own and
+   read the key off the next request. SeqSetup refuses to start while
+   ``SEQSETUP_LIMS_API_KEY`` is set and ``SEQSETUP_LIMS_HOST`` is not, or
+   while ``SEQSETUP_LIMS_HOST`` is anything but a plain server name.
+
    The key must be **the key alone**: a line break or any other control
    character in it cannot go in a request header. SeqSetup refuses to start
    while ``SEQSETUP_LIMS_API_KEY`` holds one, and says so naming the variable
@@ -83,6 +93,9 @@ Because the LIMS URL and API key are attacker-reachable if a browser or a
 compromised dependency can ever influence them, every LIMS request is
 validated before it is sent, regardless of who is logged in:
 
+- When ``SEQSETUP_LIMS_HOST`` is set, a request to any other host is
+  refused before its name is looked up (see **API Key** above). It must be
+  set while ``SEQSETUP_LIMS_API_KEY`` is.
 - The hostname is DNS-resolved, and the connection is pinned to the resolved
   IP -- the same address that was validated, not whatever a second DNS
   lookup might return a moment later (closes a DNS-rebinding window).
