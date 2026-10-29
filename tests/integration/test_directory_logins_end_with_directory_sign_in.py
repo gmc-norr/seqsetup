@@ -60,6 +60,20 @@ class TestADirectoryLoginEndsWhenSignInGoesLocal:
         assert directory.get("/admin/users", follow_redirects=False).status_code == 303
         assert logged_in_client.get("/admin/users", follow_redirects=False).status_code == 200
 
+    def test_the_login_page_asks_for_a_sign_in_again(self, fresh_app, monkeypatch):
+        """The login page sends a live login on to /; an ended directory login
+        gets the form, as any other ended login does."""
+        app, ctx, db = fresh_app
+        _directory_sign_in(ctx, monkeypatch)
+        directory = _directory_admin(app)
+
+        from seqsetup import use_local_sign_in
+        assert use_local_sign_in.main(get_db=lambda: db, say=lambda *_: None) == 0
+
+        r = directory.get("/login", follow_redirects=False)
+        assert r.status_code == 200, r.headers.get("location")
+        assert 'name="password"' in r.text
+
 
 class TestADirectoryLoginLastsWhileDirectorySignInIsOn:
 
