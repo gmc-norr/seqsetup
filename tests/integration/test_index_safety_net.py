@@ -51,7 +51,7 @@ from tests.index_safety_net import (AS_ENTERED, I5_SHEET_DIRECTION, INDEX_LENGTH
                                     reverse_complement, usable)
 
 from .page_shows import shown_mismatches, shown_override_cycles, shown_tests
-from .conftest import hold_edit_lock, mark_ready, nothing_stored
+from .conftest import add_pasted, hold_edit_lock, mark_ready, nothing_stored
 from .test_served_runs import _token
 
 ORIGIN = {"Origin": "http://testserver"}
@@ -476,10 +476,8 @@ class Net:
             assert name in preview.text and i7 in preview.text and i5 in preview.text, (
                 f"the paste's preview does not show {name}"
             )
-        added = self.client.post(
-            f"/runs/{self.run_id}/samples/bulk",
-            data={"paste_data": paste, "lanes": [str(lane) for lane in lanes]},
-            headers=ORIGIN)
+        added = add_pasted(self.client, self.run_id,
+                           {"paste_data": paste, "lanes": [str(lane) for lane in lanes]}, ORIGIN)
         assert added.status_code == 200, added.text[:300]
         assert "rejected" not in added.text, added.text[:400]
 
@@ -497,11 +495,10 @@ class Net:
             name = next(self.names)
             lines.append(f"{name},{i7},{i5}")
             made.append((name, i7, i5))
-        added = self.client.post(
-            f"/runs/{self.run_id}/samples/bulk",
+        added = add_pasted(
+            self.client, self.run_id, {"lanes": [str(lane) for lane in lanes]}, ORIGIN,
             files={"sample_file": ("worklist.csv",
-                                   ("\n".join(lines) + "\n").encode(), "text/csv")},
-            data={"lanes": [str(lane) for lane in lanes]}, headers=ORIGIN)
+                                   ("\n".join(lines) + "\n").encode(), "text/csv")})
         assert added.status_code == 200, added.text[:300]
         assert "rejected" not in added.text, added.text[:400]
         for name, i7, i5 in made:
@@ -513,10 +510,8 @@ class Net:
         lanes = self._some_lanes(1)
         made = [next(self.names) for _ in range(how_many)]
         paste = "sample_id\n" + "".join(f"{name}\n" for name in made)
-        added = self.client.post(
-            f"/runs/{self.run_id}/samples/bulk",
-            data={"paste_data": paste, "lanes": [str(lane) for lane in lanes]},
-            headers=ORIGIN)
+        added = add_pasted(self.client, self.run_id,
+                           {"paste_data": paste, "lanes": [str(lane) for lane in lanes]}, ORIGIN)
         assert added.status_code == 200, added.text[:300]
         assert "rejected" not in added.text, added.text[:400]
         for name in made:
@@ -1315,11 +1310,10 @@ def test_both_i5_directions_reach_a_stored_sheet(logged_in_client, fresh_app,
         paste = ("sample_id\tindex_i7\tindex_i5\n"
                  f"D-01\t{i7_one}\t{i5_one}\n"
                  f"D-02\t{i7_two}\t{i5_two}\n")
-        added = logged_in_client.post(
-            f"/runs/{run_id}/samples/bulk",
-            data={"paste_data": paste, "lanes": ["1"],
-                  "default_test_id": TEST_ID, "default_test_version": TEST_VERSION},
-            headers=ORIGIN)
+        added = add_pasted(logged_in_client, run_id,
+                           {"paste_data": paste, "lanes": ["1"],
+                            "default_test_id": TEST_ID, "default_test_version": TEST_VERSION},
+                           ORIGIN)
         assert added.status_code == 200 and "rejected" not in added.text, added.text[:400]
         expected.add("D-01", [1], "paste index columns", i7=i7_one, i5=i5_one)
         expected.add("D-02", [1], "paste index columns", i7=i7_two, i5=i5_two)

@@ -272,6 +272,31 @@ def hold_edit_lock(ctx, run_id: str, username: str = "admin-test") -> None:
         username=username, display_name=names.get(username, username), role=UserRole.STANDARD))
 
 
+_PLAN = re.compile(r'name="plan" value="([0-9a-f]{64})"')
+
+
+def paste_plan(client, run_id: str, form: dict, headers=None, files=None,
+               required: bool = True) -> str:
+    """The plan signature a paste's preview gives its Add button: Add saves
+    only the plan its preview showed (review 2026-10-28, B8). ``required=False``
+    gives "" when the preview offers no Add, for a test of Add's own refusals."""
+    preview = client.post(f"/runs/{run_id}/samples/preview", data=form, files=files,
+                          headers=headers or {"Origin": "http://testserver"})
+    found = _PLAN.search(preview.text)
+    if found:
+        return found.group(1)
+    assert not required, f"the preview offers no Add: {preview.status_code} {preview.text[:500]}"
+    return ""
+
+
+def add_pasted(client, run_id: str, form: dict, headers=None, files=None):
+    """Preview a paste, then press its Add, as the page does."""
+    headers = headers or {"Origin": "http://testserver"}
+    plan = paste_plan(client, run_id, form, headers, files)
+    return client.post(f"/runs/{run_id}/samples/bulk", data={**form, "plan": plan},
+                       files=files, headers=headers)
+
+
 def run_version(ctx, run_id: str) -> str:
     """The stored run's version, as the setup page sends it with each of its
     saves: every setup save refuses a request without the stored one

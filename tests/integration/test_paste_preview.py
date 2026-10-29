@@ -11,7 +11,7 @@ import re
 
 from seqsetup.models.sample import Sample
 from seqsetup.models.sequencing_run import InstrumentPlatform, RunCycles, RunStatus, SequencingRun
-from .conftest import hold_edit_lock
+from .conftest import hold_edit_lock, paste_plan
 
 ORIGIN = {"Origin": "http://testserver"}
 
@@ -39,6 +39,8 @@ def _post(client, run_id, action, text, *, lanes=("1",), default_test="", defaul
     data = {"paste_data": text, "lanes": list(lanes), "default_test_id": default_test}
     if default_version is not None:
         data["default_test_version"] = default_version
+    if action == "bulk":
+        data["plan"] = paste_plan(client, run_id, data, ORIGIN, required=False)
     return client.post(f"/runs/{run_id}/samples/{action}", data=data, headers=ORIGIN)
 
 

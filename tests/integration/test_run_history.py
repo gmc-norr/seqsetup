@@ -7,7 +7,7 @@ import pytest
 from seqsetup.models.run_history import RunHistoryEntry
 from seqsetup.models.sequencing_run import RunStatus
 
-from .conftest import seed_stored_exports
+from .conftest import add_pasted, seed_stored_exports
 
 
 def _origin() -> dict:
@@ -147,8 +147,7 @@ class TestEditCapture:
     def test_sample_add_records_added_entry(self, logged_in_client, fresh_app):
         _app, ctx, _db = fresh_app
         run_id = _create_run(logged_in_client)
-        added = logged_in_client.post(f"/runs/{run_id}/samples/bulk",
-                                      data={"paste_data": "S1", "lanes": "1"}, headers=_origin())
+        added = add_pasted(logged_in_client, run_id, {"paste_data": "S1", "lanes": "1"}, _origin())
         assert added.status_code == 200, added.text[:300]
         entries = ctx.run_history_repo.list_by_run(run_id, limit=50)
         sample_adds = [e for e in entries
@@ -516,9 +515,7 @@ class TestHistoryFailureNonFatal:
         captured: list[dict] = []
         monkeypatch.setattr(deps, "audit",
                             lambda event, **kw: captured.append({"event": event, **kw}))
-        r = logged_in_client.post(
-            f"/runs/{run_id}/samples/bulk", data={"paste_data": "S1", "lanes": "1"}, headers=_origin(),
-        )
+        r = add_pasted(logged_in_client, run_id, {"paste_data": "S1", "lanes": "1"}, _origin())
         assert r.status_code == 200
         # The edit persisted despite the history failure.
         run = ctx.run_repo.get_by_id(run_id)

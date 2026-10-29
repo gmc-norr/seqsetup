@@ -713,6 +713,59 @@ def _panel_position(idx_type: str, index, kit) -> int:
 # ---------------------------------------------------------------------------
 
 
+_PASTE_NEEDS_A_PREVIEW = "Preview the paste first, then add it from the preview. Nothing was added."
+_PASTE_CHANGED_SINCE_THE_PREVIEW = (
+    "The run changed since the preview, so nothing was added: preview the paste again.")
+
+
+def _paste_plan(parsed, paste, run) -> tuple[list, list[str]]:
+    """The samples a paste adds, as they would be stored, and the IDs it
+    skips because the run has them already."""
+    existing_sample_ids = {s.sample_id for s in run.samples}
+    skipped: list[str] = []
+    new_samples = []
+    for ps in parsed:
+        if ps.sample_id in existing_sample_ids:
+            skipped.append(ps.sample_id)
+            continue
+        test = ps.test_id or paste.default_test
+        sample = Sample(
+            sample_id=ps.sample_id,
+            test_id=test,
+            test_version=(ps.test_version or paste.default_version) if test else "",
+            lanes=list(paste.lanes),
+        )
+
+        if ps.index1_sequence:
+            index1 = Index(
+                name=ps.index1_name or "",
+                sequence=ps.index1_sequence,
+                index_type=IndexType.I7,
+            )
+            sample.assign_index1(index1)
+            sample.index_kit_name = ps.index_pair_name or "Pasted"
+
+        if ps.index2_sequence:
+            index2 = Index(
+                name=ps.index2_name or "",
+                sequence=ps.index2_sequence,
+                index_type=IndexType.I5,
+            )
+            sample.assign_index2(index2)
+            if not sample.index_kit_name:
+                sample.index_kit_name = ps.index_pair_name or "Pasted"
+
+        update_override_cycles(sample, run)
+        new_samples.append(sample)
+    return new_samples, skipped
+
+
+def _paste_plan_signature(new_samples: list, skipped: list) -> str:
+    """What a paste's Add will save, for it to compare with what its preview
+    showed (review 2026-10-28, B8): as the worklist import's signature."""
+    return _plan_signature("paste", new_samples, skipped)
+
+
 @router.post("/runs/{run_id}/samples/bulk", response_class=HTMLResponse)
 def add_bulk_samples(
     request: Request,
@@ -775,41 +828,7 @@ def add_bulk_samples(
                        "kind": "error"}],
         )
 
-    skipped_duplicates: list[str] = []
-    new_samples = []
-    for ps in parsed:
-        if ps.sample_id in existing_sample_ids:
-            skipped_duplicates.append(ps.sample_id)
-            continue
-        test = ps.test_id or paste.default_test
-        sample = Sample(
-            sample_id=ps.sample_id,
-            test_id=test,
-            test_version=(ps.test_version or paste.default_version) if test else "",
-            lanes=list(paste.lanes),
-        )
-
-        if ps.index1_sequence:
-            index1 = Index(
-                name=ps.index1_name or "",
-                sequence=ps.index1_sequence,
-                index_type=IndexType.I7,
-            )
-            sample.assign_index1(index1)
-            sample.index_kit_name = ps.index_pair_name or "Pasted"
-
-        if ps.index2_sequence:
-            index2 = Index(
-                name=ps.index2_name or "",
-                sequence=ps.index2_sequence,
-                index_type=IndexType.I5,
-            )
-            sample.assign_index2(index2)
-            if not sample.index_kit_name:
-                sample.index_kit_name = ps.index_pair_name or "Pasted"
-
-        update_override_cycles(sample, run)
-        new_samples.append(sample)
+    new_samples, skipped_duplicates = _paste_plan(parsed, paste, run)
     added_count = len(new_samples)
 
     # Refuse before mutating if the additions would push the run past the
@@ -829,6 +848,13 @@ def add_bulk_samples(
         )
 
     if added_count > 0:
+        plan = form.get("plan", "")
+        if not plan:
+            return _banner_only(request, [{"text": _PASTE_NEEDS_A_PREVIEW, "kind": "error"}])
+        if plan != _paste_plan_signature(new_samples, skipped_duplicates):
+            return _banner_only(
+                request, [{"text": _PASTE_CHANGED_SINCE_THE_PREVIEW, "kind": "error"}],
+                status_code=409)
         with saving_run(run, ctx, request):
             for sample in new_samples:
                 run.add_sample(sample)
@@ -905,12 +931,16 @@ def preview_paste(
             room=cap - len(run.samples),
             default_version=paste.default_version,
         )
+    plan = ""
+    if preview is not None and preview.can_add:
+        plan = _paste_plan_signature(*_paste_plan(read.samples, paste, run))
 
     return render(request, "runs/_paste_preview.html", {
         "run": run,
         "paste": paste,
         "preview": preview,
         "read_error": read_error,
+        "plan": plan,
         "line_count": len(paste.text.splitlines()),
         "cap": cap,
         "test_profiles": test_profiles,
@@ -1075,12 +1105,16 @@ def _worklist_plan_signature(worklist_id: str, new_samples: list, skipped: list)
     its random id, in order, and the sample IDs it skips (outside review of
     7f858e0, finding 2). A hash, so the page carries 64 characters, not the
     samples."""
+    return _plan_signature(worklist_id, new_samples, skipped)
+
+
+def _plan_signature(head: str, new_samples: list, skipped: list) -> str:
     stored = []
     for sample in new_samples:
         row = sample.to_dict()
         row.pop("id", None)
         stored.append(row)
-    text = json.dumps([worklist_id, stored, skipped], sort_keys=True, default=str)
+    text = json.dumps([head, stored, skipped], sort_keys=True, default=str)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 

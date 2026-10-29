@@ -18,7 +18,7 @@ import pytest
 from seqsetup.models.sequencing_run import (InstrumentPlatform, RunCycles, RunStatus,
                                             SequencingRun)
 
-from .conftest import hold_edit_lock, mark_ready, run_version, stored_export
+from .conftest import add_pasted, hold_edit_lock, mark_ready, run_version, stored_export
 from .test_index_safety_net import TEST_ID, TEST_VERSION, _bearer, _seed_profiles
 
 ORIGIN = {"Origin": "http://testserver"}
@@ -69,10 +69,10 @@ def _form(counts) -> dict:
 def _paste(client, run_id: str, samples):
     paste = "sample_id\tindex_i7\tindex_i5\n" + "".join(
         f"{sid}\t{i7}\t{i5}\n" for sid, i7, i5 in samples)
-    resp = client.post(f"/runs/{run_id}/samples/bulk",
-                       data={"paste_data": paste, "lanes": ["1"],
-                             "default_test_id": TEST_ID, "default_test_version": TEST_VERSION},
-                       headers=ORIGIN)
+    resp = add_pasted(client, run_id,
+                      {"paste_data": paste, "lanes": ["1"],
+                       "default_test_id": TEST_ID, "default_test_version": TEST_VERSION},
+                      ORIGIN)
     assert resp.status_code == 200 and "rejected" not in resp.text, resp.text[:400]
 
 
