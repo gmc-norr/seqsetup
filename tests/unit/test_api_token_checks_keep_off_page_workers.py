@@ -111,3 +111,17 @@ class TestWrongTokensKeepOffThePageWorkers:
         refused = anyio.run(main)
         assert refused.status_code == 401
         assert refused.headers["WWW-Authenticate"] == 'Bearer realm="seqsetup"'
+
+    def test_a_wrong_token_is_still_audited_with_its_address(self, monkeypatch):
+        """The check moved onto its own threads; the audit row moved with it."""
+        reset_all_limiters()
+        audited = []
+        monkeypatch.setattr(deps, "audit", lambda event, **kw: audited.append((event, kw)))
+        dependency = deps.make_bearer_auth(SimpleNamespace(api_token_repo=_SlowWrongTokens()))
+
+        async def main():
+            with pytest.raises(HTTPException):
+                await _as_fastapi_calls_it(dependency)
+
+        anyio.run(main)
+        assert [(event, kw.get("ip")) for event, kw in audited] == [("api.auth.failure", "10.9.8.7")]

@@ -82,7 +82,7 @@ class TestTheStartNeedsTheHostBesideTheKey:
         "https://lims.example.org", "lims.example.org/api", "lims.example.org:443",
         " lims.example.org", "lims.example.org ", "lims.example.org\n",
         "user@lims.example.org", ".lims.example.org", "lims.example.org.",
-        "lims example.org", "*.example.org",
+        "lims example.org", "*.example.org", "lims..example.org", "fe80::1%eth0",
     ])
     def test_a_host_that_is_not_a_plain_name_stops_the_start(self, monkeypatch, written):
         monkeypatch.setenv("SEQSETUP_LIMS_API_KEY", KEY)
