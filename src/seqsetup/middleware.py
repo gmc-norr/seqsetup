@@ -63,7 +63,8 @@ def _banner(body: str, status: int) -> HTMLResponse:
 def _resolve(ctx: AppContext, ticket: str, in_use: bool = True):
     return web_sessions.resolve(
         ctx.web_session_repo, ctx.local_user_repo, ticket,
-        web_sessions.utcnow(), web_sessions.current_policy(), in_use=in_use)
+        web_sessions.utcnow(), web_sessions.current_policy(), in_use=in_use,
+        directory_on=lambda: web_sessions.directory_sign_in_on(ctx.auth_config_repo))
 
 
 # The edit page's "still here" (routes/edit_lock.py) is sent by the page, not

@@ -69,6 +69,7 @@ a model or service layer where it cannot be forgotten.
 - Index kit upload requires admin — standard users cannot upload index kits.
 - API routes require Bearer token auth — tokens stored as bcrypt hashes, never log or expose plaintext.
 - Access the authenticated user via `req.scope.get("auth")`, API token via `req.scope.get("api_token")`.
+- **A directory login lasts only while directory sign-in is on.** `web_sessions.resolve` takes a required `directory_on` and ends an LDAP or Active Directory login when sign-in is Local (`directory_sign_in_on`), on every request, however sign-in was switched: Admin > Authentication and `pixi run use-local-sign-in` once left every open directory login working, admin role included, until it timed out (review 2026-10-28, D13; `tests/integration/test_directory_logins_end_with_directory_sign_in.py`).
 
 ### Data integrity
 - **One clock.** Store every time with `utcnow()` (naive, meaning UTC) from `utils/clock.py`; show it with `{{ value | localtime }}` in templates, or `local_time()` / `local_date()` in Python, which convert to the `TZ` zone and add its name. Never read the local clock (`datetime.now()`) or format a stored time with `strftime` in a template — `tests/unit/test_one_clock.py` fails on both.
