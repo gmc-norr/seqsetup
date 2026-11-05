@@ -60,9 +60,9 @@ Configuring the connection
 
 **Enabled**
    Turns the integration on or off. While disabled -- or while **Base URL**
-   is empty -- the **Load Worklists** button on the sample-entry screen does
-   not appear at all; there is no way to reach it and no in-between "visible
-   but refused" state.
+   is empty -- the **From LIMS** tab on the sample-entry screen, and its
+   **Load Worklists** button, do not appear at all; there is no way to reach
+   them and no in-between "visible but refused" state.
 
 **Field Mappings**
    Optional, and narrower than it looks: four of these fields (**Worksheet
@@ -346,8 +346,9 @@ capitals.
 Using it from a run
 --------------------
 
-On a **Draft** run's sample-entry screen, **Load Worklists** (visible only
-when the integration is enabled and configured, as above) fetches the
+On a **Draft** run's sample-entry screen, **Load Worklists** on the **From
+LIMS** tab (shown only when the integration is enabled and configured, as
+above) fetches the
 worklist list, lets you preview one, and imports its samples from the
 preview; all three answer only for a Draft run. The preview shows what the
 import would do: the samples it would add, the ones already in the run, or

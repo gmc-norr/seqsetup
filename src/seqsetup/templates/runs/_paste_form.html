@@ -1,5 +1,6 @@
 {#
-   Add-samples form: paste or file, test and version for blank rows, lanes. Preview
+   Add-samples form: paste or file (one tab each, runs/_sample_section.html),
+   test and version for blank rows, lanes. Preview
    swaps the preview into #paste-area; nothing is saved until the
    preview's Add button.
 
@@ -22,15 +23,21 @@
       hx-swap="innerHTML"
       hx-encoding="multipart/form-data">
     {% include "wizard/_sample_paste_format_help.html" %}
-    <label for="paste_data" class="paste-label">Paste rows from a spreadsheet</label>
-    <textarea name="paste_data" id="paste_data" class="paste-textarea" rows="6"
-              placeholder="sample_id&#9;test_id&#9;test_version&#9;index_i7&#9;index_i5&#10;Sample001&#9;WGS&#9;1&#9;ATTACTCG&#9;TATAGCCT">
+    {# The tab not open is switched off, so it is not sent: `source` is the
+       Paste / File / From LIMS tab of runs/_sample_section.html. #}
+    <div x-show="source === 'paste'">
+        <label for="paste_data" class="paste-label">Paste rows from a spreadsheet</label>
+        <textarea name="paste_data" id="paste_data" class="paste-textarea" rows="6"
+                  :disabled="source !== 'paste'"
+                  placeholder="sample_id&#9;test_id&#9;test_version&#9;index_i7&#9;index_i5&#10;Sample001&#9;WGS&#9;1&#9;ATTACTCG&#9;TATAGCCT">
 {{ paste.text if paste else '' }}</textarea>
-    <p class="paste-hint">Safest: make the first row name the columns, like <code>sample_id, test_id, test_version, index_i7, index_i5</code>.</p>
-    <div class="file-upload-row">
-        <label for="sample_file" class="file-upload-label">Or a file (.csv, .tsv, .txt):</label>
-        <input type="file" name="sample_file" id="sample_file" accept=".csv,.tsv,.txt" class="sample-file-input">
     </div>
+    <div class="file-upload-row" x-show="source === 'file'" x-cloak>
+        <label for="sample_file" class="file-upload-label">Choose a file (.csv, .tsv or .txt):</label>
+        <input type="file" name="sample_file" id="sample_file" accept=".csv,.tsv,.txt" class="sample-file-input"
+               disabled :disabled="source !== 'file'">
+    </div>
+    <p class="paste-hint">Safest: make the first row name the columns, like <code>sample_id, test_id, test_version, index_i7, index_i5</code>.</p>
     <div class="paste-options">
         <div class="paste-option">
             <label for="default_test_id" class="paste-option-label">Test for rows without one</label>

@@ -283,7 +283,8 @@ def test_samples_paste_form(demo_page, base_url, demo):
     page.goto(f"{base_url}/runs/{demo['draft']}")
     page.locator(".paste-section-summary").click()
     form = page.locator("#paste-area .paste-form")
-    snap(page, "samples/paste-form", form, pad=24)
+    # The crop takes in the Paste / File tabs above the form.
+    snap(page, "samples/paste-form", form, region=page.locator(".paste-section-content"), pad=24)
 
 
 def test_samples_paste_preview(demo_page, base_url, demo):

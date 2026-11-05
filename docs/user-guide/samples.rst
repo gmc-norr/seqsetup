@@ -20,14 +20,22 @@ open on an empty run and collapsed once the run already has samples.
    The Add Samples toggle, outlined.
 
 .. figure:: /_static/screenshots/samples/paste-form.png
-   :alt: The paste form: a textarea for pasted rows, a file picker, a Test picker and a Version box for rows without one, lane checkboxes, and a Preview button.
+   :alt: The paste form: Paste and File tabs, a textarea for pasted rows, a Test picker and a Version box for rows without one, lane checkboxes, and a Preview button.
 
    The paste form, outlined.
 
-Paste rows from a spreadsheet into the box, or choose a ``.csv``, ``.tsv``
-or ``.txt`` file instead -- if you choose a file, its contents are read
-and whatever is typed in the box is ignored. A single pasted line adds
-one sample; several lines add a block. Columns can be tab- or
+It has a tab for each way in: **Paste**, **File**, and **From LIMS** when
+your administrator has turned the LIMS on (see `Importing from a worklist
+(LIMS)`_). On **Paste**, paste rows from a spreadsheet into the box; on
+**File**, choose a ``.csv``, ``.tsv`` or ``.txt`` file instead. Both read
+rows the same way and share the Test, Version and Lanes boxes below.
+**Preview** sends only the open tab: rows left in the box while a file is
+chosen on **File** are not read, and a file left chosen while you paste on
+**Paste** is not either. After a file's preview, **Back to edit** shows its
+rows on **Paste**, as text you can change. Picking another tab while a
+preview is showing closes the preview and shows that tab's box; nothing is
+added until you preview again and press Add. A single pasted line adds one
+sample; several lines add a block. Columns can be tab- or
 comma-separated:
 
 - With a header row, columns are matched by name: ``sample_id``,
@@ -165,8 +173,8 @@ Importing from a worklist (LIMS)
 ----------------------------------
 
 If your administrator has configured and enabled a sample API under
-:doc:`/admin-guide/sample-api`, a **Load Worklists** button appears below
-the paste form of a **Draft** run. Selecting it lists the worklists the
+:doc:`/admin-guide/sample-api`, a **From LIMS** tab appears beside **Paste**
+and **File** on a **Draft** run. Its **Load Worklists** button lists the worklists the
 configured system currently offers. SeqSetup asks the LIMS for a worksheet
 by its ID exactly as the list sent it, so a worksheet it cannot fetch for
 sure is not in the list:
