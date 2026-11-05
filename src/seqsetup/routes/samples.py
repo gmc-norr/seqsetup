@@ -384,6 +384,11 @@ def _test_version_with(test_id: str, raw) -> tuple[str, str]:
     return version, ""
 
 
+_PASTE_OR_FILE = (
+    "Paste rows or choose a file, not both: nothing was read. "
+    "Clear the one you do not want and preview again.")
+
+
 def _read_paste_input(
     form: FormData, run: SequencingRun, ctx: AppContext,
 ) -> tuple[Optional[_PasteInput], str]:
@@ -399,6 +404,11 @@ def _read_paste_input(
     file_name = ""
     sample_file = form.get("sample_file")
     if sample_file and hasattr(sample_file, "read") and sample_file.filename:
+        # The page sends only its open tab's input. A file used to win over
+        # rows pasted beside it, and those rows were left out without a word.
+        pasted = form.get("paste_data", "")
+        if not isinstance(pasted, str) or pasted.strip():
+            return None, _PASTE_OR_FILE
         # Stream-read in bounded chunks so a multi-GB POST can't exhaust
         # memory before the size check fires (the index-kit upload path uses
         # the same shared helper).

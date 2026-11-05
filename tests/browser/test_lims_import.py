@@ -45,6 +45,7 @@ def _load_worksheets(page, base_url, run_id):
     page.goto(f"{base_url}/runs/{run_id}")
     page.wait_for_load_state("networkidle")
     page.locator("summary.paste-section-summary").click()
+    page.get_by_role("tab", name="From LIMS", exact=True).click()
     page.get_by_role("button", name="Load Worklists").click()
     expect(page.locator("#worklist-select")).to_have_count(1)
     page.locator("#worklist-select").select_option("WS1")

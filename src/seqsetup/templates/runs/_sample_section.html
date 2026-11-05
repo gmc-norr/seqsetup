@@ -35,15 +35,30 @@
         {# Bulk paste section — always available in DRAFT, collapsed by default if there are already samples #}
         <details class="paste-section" {% if not run.samples %}open{% endif %}>
             <summary class="paste-section-summary">+ Add Samples (paste or import)</summary>
-            <div class="paste-section-content">
-                {# Paste form; Preview swaps the preview in here (Add saves). #}
-                <div id="paste-area">
+            <div class="paste-section-content" x-data="{ source: 'paste' }">
+                {# One tab per way in. Preview sends only the open tab's input
+                   (runs/_paste_form.html); a file sent beside pasted rows is
+                   refused (_read_paste_input). #}
+                <div class="flex gap-2 border-b mb-3" role="tablist" aria-label="How to add samples">
+                    {% for key, label in [('paste', 'Paste'), ('file', 'File')] + ([('lims', 'From LIMS')] if sample_api_enabled else []) %}
+                    <button type="button" role="tab" data-add-tab="{{ key }}"
+                            class="px-4 py-2 -mb-px border-b-2"
+                            aria-selected="{{ 'true' if key == 'paste' else 'false' }}"
+                            :aria-selected="source === '{{ key }}' ? 'true' : 'false'"
+                            :class="source === '{{ key }}' ? 'border-primary font-semibold text-primary' : 'border-transparent text-slate-600 hover:text-slate-900'"
+                            @click="source = '{{ key }}'">{{ label }}</button>
+                    {% endfor %}
+                </div>
+                {# Paste and File; Preview swaps the preview in here (Add saves). #}
+                <div id="paste-area" x-show="source !== 'lims'">
                     {% include "runs/_paste_form.html" %}
                 </div>
                 {% if sample_api_enabled %}
+                <div x-show="source === 'lims'" x-cloak>
                     {% with run_id=run.id, context='', existing_ids='' %}
                     {% include "wizard/_fetch_from_api_section.html" %}
                     {% endwith %}
+                </div>
                 {% endif %}
             </div>
         </details>

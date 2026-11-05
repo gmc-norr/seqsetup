@@ -6,7 +6,8 @@
    again and re-applies every blocking rule, so this page shows, it never
    decides. The form also carries the plan's signature, and Add saves only
    that plan (review 2026-10-28, B8). Alpine only toggles between this
-   preview and the refilled form.
+   preview and the refilled form, which opens on the Paste tab: a file's
+   rows come back there as text, as no page can put a file back in a file box.
 
    Inputs:
      run, test_profiles, num_lanes — as for runs/_paste_form.html
@@ -27,7 +28,7 @@
             <span>Test for blank rows: <b>{{ paste.default_test or 'leave blank' }}</b></span>
             <span>Version for blank rows: <b>{{ paste.default_version or 'leave blank' }}</b></span>
             <span>Lanes: <b>{{ paste.lanes | join(', ') }}</b></span>
-            <button type="button" class="paste-link" @click="editing = true">Edit paste</button>
+            <button type="button" class="paste-link" @click="editing = true; source = 'paste'">Edit paste</button>
         </div>
 
         <h3 class="paste-preview-title">Check what we read</h3>
@@ -144,7 +145,7 @@
             <button type="button" class="btn btn-primary" disabled>Add samples</button>
             <span class="paste-blocked-hint">{% if read_error or (preview and (preview.repeated_ids or preview.over_cap)) %}Fix the red rows first.{% elif preview and (preview.versions_without_test or preview.picked_tests_without_version) %}Fix the rows named above first.{% else %}Nothing to add.{% endif %}</span>
             {% endif %}
-            <button type="button" class="paste-link" @click="editing = true">Back to edit</button>
+            <button type="button" class="paste-link" @click="editing = true; source = 'paste'">Back to edit</button>
             {% if preview and preview.can_add %}<span class="paste-option-help">Adds exactly what is shown here.</span>{% endif %}
         </div>
     </div>

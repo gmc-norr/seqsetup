@@ -48,6 +48,7 @@ def test_a_file_over_a_megabyte_previews_and_adds(
     comment = "c" * 250
     text = "Sample_ID,Comment\n" + "".join(f"W{i:05d},{comment}\n" for i in range(4500))
     assert len(text) > 1024 * 1024
+    page.get_by_role("tab", name="File", exact=True).click()
     page.set_input_files("#sample_file", files=[
         {"name": "wide.csv", "mimeType": "text/csv", "buffer": text.encode()}])
     _preview(page)
