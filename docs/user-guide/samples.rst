@@ -32,7 +32,9 @@ rows the same way and share the Test, Version and Lanes boxes below.
 **Preview** sends only the open tab: rows left in the box while a file is
 chosen on **File** are not read, and a file left chosen while you paste on
 **Paste** is not either. After a file's preview, **Back to edit** shows its
-rows on **Paste**, as text you can change. A single pasted line adds one
+rows on **Paste**, as text you can change. Picking another tab while a
+preview is showing closes the preview and shows that tab's box; nothing is
+added until you preview again and press Add. A single pasted line adds one
 sample; several lines add a block. Columns can be tab- or
 comma-separated:
 

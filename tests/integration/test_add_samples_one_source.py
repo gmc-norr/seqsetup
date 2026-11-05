@@ -107,6 +107,18 @@ class TestThePanelHasATabPerWayIn:
         assert re.findall(r'data-add-tab="(\w+)"', page) == ["paste", "file", "lims"]
         assert "Load Worklists" in page
 
+    def test_the_tabs_are_buttons_that_say_which_is_pressed(self, logged_in_client, run_id):
+        """They switch on Tab and Enter or Space, as any button does, and do
+        not claim to be ARIA tabs, whose arrow keys they would not answer
+        (outside review of e7353a0)."""
+        page = self._page(logged_in_client, run_id)
+
+        buttons = re.findall(r'<button[^>]*data-add-tab="\w+"[^>]*>', page)
+        pressed = [re.search(r'\saria-pressed="(\w+)"', b) for b in buttons]
+        assert [p and p.group(1) for p in pressed] == ["true", "false"]
+        assert 'role="tab' not in page
+        assert 'role="group" aria-label="How to add samples"' in page
+
     def test_the_file_box_starts_switched_off(self, logged_in_client, run_id):
         """The Paste tab opens first, so only the paste box is sent until the
         File tab is picked -- also before the page's script has run."""

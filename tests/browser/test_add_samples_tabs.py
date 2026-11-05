@@ -3,6 +3,8 @@ on, From LIMS. One tab shows at a time, and Preview sends only the open tab's
 input: a file chosen and then left on the File tab once beat the rows typed
 in the paste box, and those rows were left out without a word."""
 
+from urllib.parse import urlsplit
+
 import pytest
 from playwright.sync_api import expect
 
@@ -28,11 +30,14 @@ def _open(page, base_url, run_id):
 
 
 def _tab(page, name):
-    return page.get_by_role("tab", name=name, exact=True)
+    tabs = page.get_by_role("group", name="How to add samples")
+    return tabs.get_by_role("button", name=name, exact=True)
 
 
 def _preview(page):
-    with page.expect_response(lambda r: r.url.endswith("/samples/preview") and r.status == 200):
+    """A refilled form posts to /samples/preview?edited=1."""
+    with page.expect_response(
+            lambda r: urlsplit(r.url).path.endswith("/samples/preview") and r.status == 200):
         page.click(".paste-form button[type=submit]")
 
 
@@ -41,7 +46,7 @@ def test_the_paste_tab_is_open_first(logged_in_page, base_url, mutable_run_id):
     page = logged_in_page
     _open(page, base_url, mutable_run_id)
 
-    expect(_tab(page, "Paste")).to_have_attribute("aria-selected", "true")
+    expect(_tab(page, "Paste")).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#paste_data")).to_be_visible()
     expect(page.locator("#sample_file")).to_be_hidden()
     expect(_tab(page, "From LIMS")).to_have_count(0)
@@ -54,8 +59,8 @@ def test_the_file_tab_shows_the_file_box_only(logged_in_page, base_url, mutable_
 
     _tab(page, "File").click()
 
-    expect(_tab(page, "File")).to_have_attribute("aria-selected", "true")
-    expect(_tab(page, "Paste")).to_have_attribute("aria-selected", "false")
+    expect(_tab(page, "File")).to_have_attribute("aria-pressed", "true")
+    expect(_tab(page, "Paste")).to_have_attribute("aria-pressed", "false")
     expect(page.locator("#sample_file")).to_be_visible()
     expect(page.locator("#paste_data")).to_be_hidden()
 
@@ -107,9 +112,74 @@ def test_editing_after_a_file_shows_its_rows_in_the_paste_box(
 
     page.locator(".paste-preview").get_by_role("button", name=button, exact=True).click()
 
-    expect(_tab(page, "Paste")).to_have_attribute("aria-selected", "true")
+    expect(_tab(page, "Paste")).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#paste_data")).to_be_visible()
     expect(page.locator("#paste_data")).to_have_value("sample_id\nFILE-01\n")
+
+
+@pytest.mark.browser
+def test_a_tab_click_leaves_the_preview(logged_in_page, base_url, mutable_run_id):
+    """Outside review of e7353a0: the File tab lit up but the paste's preview
+    stayed, with no file box to pick from."""
+    page = logged_in_page
+    _open(page, base_url, mutable_run_id)
+    page.fill("#paste_data", PASTED)
+    _preview(page)
+
+    _tab(page, "File").click()
+
+    expect(page.locator(".paste-preview")).to_be_hidden()
+    expect(page.locator("#sample_file")).to_be_visible()
+    expect(page.locator("#paste_data")).to_be_hidden()
+
+
+@pytest.mark.browser
+def test_a_file_picked_after_leaving_a_paste_preview_is_read_alone(
+        logged_in_page, base_url, mutable_run_id):
+    """The rows left in the hidden paste box are not sent with the file."""
+    page = logged_in_page
+    _open(page, base_url, mutable_run_id)
+    page.fill("#paste_data", PASTED)
+    _preview(page)
+    _tab(page, "File").click()
+    page.set_input_files("#sample_file", files=[FILE])
+
+    _preview(page)
+
+    preview = page.locator(".paste-preview")
+    expect(preview).to_contain_text("File rows.csv")
+    expect(preview).to_contain_text("FILE-01")
+    expect(preview).not_to_contain_text("PASTED-01")
+
+
+@pytest.mark.browser
+def test_the_paste_tab_after_a_file_preview_shows_its_rows(
+        logged_in_page, base_url, mutable_run_id):
+    page = logged_in_page
+    _open(page, base_url, mutable_run_id)
+    _tab(page, "File").click()
+    page.set_input_files("#sample_file", files=[FILE])
+    _preview(page)
+
+    _tab(page, "Paste").click()
+
+    expect(page.locator(".paste-preview")).to_be_hidden()
+    expect(page.locator("#paste_data")).to_have_value("sample_id\nFILE-01\n")
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("key", ["Enter", "Space"])
+def test_the_keyboard_moves_between_tabs(logged_in_page, base_url, mutable_run_id, key):
+    page = logged_in_page
+    _open(page, base_url, mutable_run_id)
+    _tab(page, "Paste").focus()
+
+    page.keyboard.press("Tab")
+    page.keyboard.press(key)
+
+    expect(_tab(page, "File")).to_be_focused()
+    expect(_tab(page, "File")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#sample_file")).to_be_visible()
 
 
 @pytest.mark.browser

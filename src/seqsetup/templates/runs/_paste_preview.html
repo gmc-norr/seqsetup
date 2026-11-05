@@ -8,6 +8,8 @@
    that plan (review 2026-10-28, B8). Alpine only toggles between this
    preview and the refilled form, which opens on the Paste tab: a file's
    rows come back there as text, as no page can put a file back in a file box.
+   A click on another tab also leaves the preview for the refilled form, so
+   the tab's own box shows (outside review of e7353a0).
 
    Inputs:
      run, test_profiles, num_lanes — as for runs/_paste_form.html
@@ -18,7 +20,7 @@
      line_count: int
      cap:        int — most samples a run may hold
 #}
-<div x-data="{ editing: false }">
+<div x-data="{ editing: false }" x-init="$watch('source', () => editing = true)">
     <div x-show="editing" x-cloak>
         {% include "runs/_paste_form.html" %}
     </div>

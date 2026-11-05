@@ -38,13 +38,16 @@
             <div class="paste-section-content" x-data="{ source: 'paste' }">
                 {# One tab per way in. Preview sends only the open tab's input
                    (runs/_paste_form.html); a file sent beside pasted rows is
-                   refused (_read_paste_input). #}
-                <div class="flex gap-2 border-b mb-3" role="tablist" aria-label="How to add samples">
+                   refused (_read_paste_input). The tabs are plain buttons that
+                   say which one is pressed: Tab and Enter or Space move between
+                   them, and they answer no arrow keys, so they do not claim the
+                   ARIA tab role. #}
+                <div class="flex gap-2 border-b mb-3" role="group" aria-label="How to add samples">
                     {% for key, label in [('paste', 'Paste'), ('file', 'File')] + ([('lims', 'From LIMS')] if sample_api_enabled else []) %}
-                    <button type="button" role="tab" data-add-tab="{{ key }}"
+                    <button type="button" data-add-tab="{{ key }}"
                             class="px-4 py-2 -mb-px border-b-2"
-                            aria-selected="{{ 'true' if key == 'paste' else 'false' }}"
-                            :aria-selected="source === '{{ key }}' ? 'true' : 'false'"
+                            aria-pressed="{{ 'true' if key == 'paste' else 'false' }}"
+                            :aria-pressed="source === '{{ key }}' ? 'true' : 'false'"
                             :class="source === '{{ key }}' ? 'border-primary font-semibold text-primary' : 'border-transparent text-slate-600 hover:text-slate-900'"
                             @click="source = '{{ key }}'">{{ label }}</button>
                     {% endfor %}
