@@ -17,7 +17,7 @@ import pytest
 from seqsetup.models.sequencing_run import RunCycles, RunStatus
 
 from .conftest import run_version
-from .conftest import hold_edit_lock
+from .conftest import hold_edit_lock, shown_setup
 
 ORIGIN = {"Origin": "http://testserver"}
 CYCLES = {"read1_cycles": "101", "read2_cycles": "0", "index1_cycles": "8", "index2_cycles": "8"}
@@ -102,7 +102,8 @@ class TestSaveSetup:
         run_id = _make_run(ctx)
         resp = logged_in_client.post(
             f"/runs/{run_id}/setup",
-            data=self._form(run_version=_version(ctx, run_id)), headers=ORIGIN)
+            data=self._form(run_version=_version(ctx, run_id), **shown_setup(ctx, run_id)),
+            headers=ORIGIN)
         assert resp.status_code == 200
         run = ctx.run_repo.get_by_id(run_id)
         assert run.run_name == "After"
@@ -162,7 +163,7 @@ class TestSameCyclesKeepSampleOverrides:
         _app, ctx, _db = fresh_app
         run_id = self._run_with_override(ctx)
         form = {"run_name": "Renamed", "run_description": "", **self.SAME,
-                "run_version": _version(ctx, run_id)}
+                **shown_setup(ctx, run_id), "run_version": _version(ctx, run_id)}
         resp = logged_in_client.post(f"/runs/{run_id}/setup", data=form, headers=ORIGIN)
         assert resp.status_code == 200
         assert ctx.run_repo.get_by_id(run_id).run_name == "Renamed"

@@ -17,7 +17,7 @@ from seqsetup.models.sample import Sample
 from seqsetup.models.sequencing_run import InstrumentPlatform, RunCycles, RunStatus, SequencingRun
 from seqsetup.services.cycle_calculator import CycleCalculator
 from .page_shows import shown_override_cycles
-from .conftest import hold_edit_lock, run_version
+from .conftest import hold_edit_lock, run_version, shown_setup
 
 ORIGIN = {"Origin": "http://testserver", "HX-Request": "true"}
 RUN_ID = "oc-kept"
@@ -94,7 +94,7 @@ class TestACycleChangeKeepsTypedOverrideCycles:
 
         resp = logged_in_client.post(f"/runs/{RUN_ID}/setup", headers=ORIGIN, data={
             **SAME, "read2_cycles": "101", "run_name": "renamed", "run_description": "",
-            "run_version": run_version(ctx, RUN_ID)})
+            **shown_setup(ctx, RUN_ID), "run_version": run_version(ctx, RUN_ID)})
 
         assert resp.status_code == 400
         assert "S0" in resp.text
