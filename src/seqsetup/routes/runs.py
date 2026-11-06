@@ -232,6 +232,51 @@ def _with_fresh_version(response: Response, form, run: SequencingRun) -> Respons
                         headers={"Cache-Control": "no-store"})
 
 
+_SETUP_SHOWN_DIFFERS = (
+    "The page shows a setting the run does not have, so nothing was saved: its "
+    "own save did not go through, or the run's settings changed since the page "
+    "was opened. The run has {held}. Reload the page to see the run as it is, "
+    "then make your change again.")
+
+
+def _setup_page_shows_another_run(form, run: SequencingRun) -> Optional[Response]:
+    """The refusal for a Continue / Back to Run whose page shows a setting the
+    run does not hold.
+
+    Each setup control saves on its own, and a save that was lost or refused
+    (a reagent kit while an Override Cycles is typed by hand) leaves its new
+    pick on the page while the run keeps the old one. The button sends what
+    every control shows (hx-include of #run-setup-fields), so each is
+    compared with the run before anything is saved: 400 when one is not sent
+    exactly once, 409 naming what the run has when one differs (outside
+    review 2026-11-06, finding 1). The page always sends the i5 workflow it
+    stands for, in a hidden field when it shows no select
+    (wizard/_i5_workflow_select.html), and no stored workflow means the
+    standard one. The message says to reload: picking the value a select
+    already shows sends nothing (outside review of 7c6fa41, findings 2 and 3).
+    """
+    names = i5_workflow_names(run.instrument_platform.value) or []
+    i5_held = run.i5_workflow or (names[0] if names else "")
+    shown = [
+        ("instrument_platform", "Platform", run.instrument_platform.value,
+         run.instrument_platform.value),
+        ("flowcell_type", "Flowcell", run.flowcell_type, run.flowcell_type or "none set"),
+        ("reagent_cycles", "Reagent Kit", str(run.reagent_cycles),
+         f"{run.reagent_cycles} cycles"),
+        ("i5_workflow", "i5 workflow", i5_held, i5_held),
+    ]
+    missing = [key for key, *_ in shown if key not in form]
+    if missing:
+        return Response(f"Missing field(s): {', '.join(missing)}", status_code=400)
+    repeated = [key for key, *_ in shown if len(form.getlist(key)) != 1]
+    if repeated:
+        return Response(f"Sent more than once: {', '.join(repeated)}", status_code=400)
+    differs = [f"{label}: {said}" for key, label, held, said in shown if form.get(key) != held]
+    if differs:
+        return Response(_SETUP_SHOWN_DIFFERS.format(held="; ".join(differs)), status_code=409)
+    return None
+
+
 # --- Simple mutation handlers (DRAFT-only via get_editable_run) ---
 
 @router.post("/runs/{run_id}/name", response_class=HTMLResponse)
@@ -646,12 +691,16 @@ def update_setup(
     """POST /runs/{run_id}/setup — save the setup page's name, description
     and cycles together (its Continue / Back button), so a value typed just
     before leaving is never lost. All or nothing: any missing or invalid
-    field is a 400 and nothing is saved.
+    field is a 400 and nothing is saved, and a page showing an instrument,
+    flowcell, reagent kit or i5 workflow the run does not hold is a 409
+    (``_setup_page_shows_another_run``).
     """
     missing = [key for key in ("run_name", "run_description") if key not in form]
     if missing:
         return Response(f"Missing field(s): {', '.join(missing)}", status_code=400)
     if refusal := _stale_setup_version(form, run):
+        return refusal
+    if refusal := _setup_page_shows_another_run(form, run):
         return refusal
     try:
         run_cycles = _parse_run_cycles(form)

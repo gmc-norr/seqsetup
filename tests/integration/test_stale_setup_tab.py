@@ -15,7 +15,7 @@ import pytest
 
 from seqsetup.models.sample import Sample
 from seqsetup.models.sequencing_run import InstrumentPlatform, RunCycles, SequencingRun
-from .conftest import hold_edit_lock
+from .conftest import hold_edit_lock, shown_setup
 
 ORIGIN = {"Origin": "http://testserver"}
 RUN = "stale-setup-run"
@@ -123,7 +123,7 @@ class TestTheRightVersionStillSaves:
         resp = logged_in_client.post(
             f"/runs/{RUN}/setup",
             data={**SETUP_FORM, "run_name": "Typed here", "index1_cycles": "10",
-                  "index2_cycles": "10", "run_version": _version(ctx)},
+                  "index2_cycles": "10", **shown_setup(ctx, RUN), "run_version": _version(ctx)},
             headers=ORIGIN,
         )
 
@@ -137,7 +137,8 @@ class TestTheRightVersionStillSaves:
 
         resp = logged_in_client.post(
             f"/runs/{RUN}/setup",
-            data={**SETUP_FORM, "run_name": "Typed here", "run_version": _version(ctx)},
+            data={**SETUP_FORM, "run_name": "Typed here", **shown_setup(ctx, RUN),
+                  "run_version": _version(ctx)},
             headers=ORIGIN,
         )
 
@@ -206,7 +207,8 @@ class TestThePagesOwnSavesKeepItFresh:
 
         resp = logged_in_client.post(
             f"/runs/{RUN}/setup",
-            data={**SETUP_FORM, "run_name": "Typed here", "run_version": after_save},
+            data={**SETUP_FORM, "run_name": "Typed here", **shown_setup(ctx, RUN),
+                  "run_version": after_save},
             headers=ORIGIN)
 
         assert resp.status_code == 200, resp.text[:300]

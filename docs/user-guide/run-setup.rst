@@ -145,7 +145,15 @@ Finishing setup
 - **Continue to Run** saves the run name, description and cycle counts
   together and opens the run, where you add samples, indexes and lanes.
   If any of those values is rejected, you stay on this page with the
-  error shown and nothing is saved.
+  error shown and nothing is saved. It also checks that the run holds the
+  instrument, flow cell, reagent kit and i5 workflow the page shows: each
+  saves on its own when you pick it, and one whose save did not go through
+  (a lost connection, or a reagent kit refused while a sample has Override
+  Cycles typed by hand) keeps you here, with *"The page shows a setting the
+  run does not have, so nothing was saved: … The run has …"* naming what the
+  run has. Reload the page to see the run as it is, then make your change
+  again. While the button's save is on its way, the page's boxes are
+  switched off, so nothing picked then is left unsaved.
 - **Cancel** (shown only for a run you just created) deletes this run,
   since it is still an empty Draft.
 

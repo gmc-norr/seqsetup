@@ -304,6 +304,21 @@ def run_version(ctx, run_id: str) -> str:
     return ctx.run_repo.get_by_id(run_id).updated_at.isoformat()
 
 
+def shown_setup(ctx, run_id: str) -> dict:
+    """The instrument, flowcell, reagent kit and i5 workflow the setup page
+    shows for the stored run, as its Continue / Back to Run sends them: that
+    save refuses a setting the run does not hold (routes/runs.py
+    ``_setup_page_shows_another_run``)."""
+    from seqsetup.data.instruments import i5_workflow_names
+
+    run = ctx.run_repo.get_by_id(run_id)
+    names = i5_workflow_names(run.instrument_platform.value) or []
+    i5 = run.i5_workflow or (names[0] if names else "")
+    return {"instrument_platform": run.instrument_platform.value,
+            "flowcell_type": run.flowcell_type, "reagent_cycles": str(run.reagent_cycles),
+            "i5_workflow": i5}
+
+
 def page_run_version(client, run_id: str) -> str:
     """The version the setup page itself carries, read the way a browser
     gets it: from the page."""

@@ -1,8 +1,12 @@
 {#
    i5 workflow <select> (spec 2026-10-04 group A2, §3). Shown when the
    instrument lists more than one workflow, or does not list the run's; then
-   that value is shown "(not available)". Otherwise the container is empty
-   and takes no space (empty:hidden, as #error-banner). The container is
+   that value is shown "(not available)". Otherwise the container is hidden
+   and holds the workflow the page stands for in a hidden field: Continue
+   sends it either way, and the setup save compares it with the run's
+   (routes/runs.py ``_setup_page_shows_another_run``; a sync that added a
+   workflow while the page was open once made Continue ask for a field the
+   page never had -- outside review of 7c6fa41, finding 2). The container is
    always sent, so an instrument change can fill or empty it out of band.
 
    Inputs:
@@ -15,8 +19,9 @@
 {%- set names = i5_workflows or [] -%}
 {%- set current = i5_workflow or (names[0] if names else "") -%}
 {%- set unlisted = names and current not in names -%}
-<div id="i5-workflow-config" class="form-group empty:hidden"{% if oob %} hx-swap-oob="true"{% endif %}>
-{%- if names|length > 1 or unlisted %}
+{%- set shown = names|length > 1 or unlisted -%}
+<div id="i5-workflow-config" class="form-group{% if not shown %} hidden{% endif %}"{% if oob %} hx-swap-oob="true"{% endif %}>
+{%- if shown %}
     <label for="i5_workflow">i5 workflow</label>
     <select name="i5_workflow" id="i5_workflow"
             hx-post="/runs/{{ run_id }}/i5-workflow"
@@ -30,5 +35,5 @@
         <option value="{{ current }}" selected>{{ current }} (not available)</option>
         {%- endif %}
     </select>
-{% endif -%}
+{% else %}<input type="hidden" name="i5_workflow" value="{{ current }}">{% endif -%}
 </div>
