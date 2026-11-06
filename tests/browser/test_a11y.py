@@ -77,6 +77,17 @@ def test_axe_validation(logged_in_page, base_url, seeded_ids):
 
 
 @pytest.mark.browser
+def test_axe_validation_heatmaps(logged_in_page, base_url, seeded_ids):
+    """The Heatmaps tab once its table has loaded: the table and its kind
+    buttons come from the server when the tab opens."""
+    page = logged_in_page
+    page.goto(base_url + f"/runs/{seeded_ids['collision_run_id']}/validation")
+    page.get_by_role("button", name="Heatmaps").click()
+    expect(page.locator("#heatmap-view .heatmap-table")).to_have_count(1)
+    _assert_zero(page, "validation heatmaps")
+
+
+@pytest.mark.browser
 def test_axe_run_setup(logged_in_page, base_url, mutable_run_id):
     """Run setup must have zero serious/critical axe violations, and each
     label must name its box."""

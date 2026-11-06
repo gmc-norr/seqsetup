@@ -726,11 +726,11 @@ def test_check_heatmaps(demo_page, base_url, demo):
     page.goto(f"{base_url}/runs/{run_id}/validation")
     # Every sample is indexed, so the lane's Heatmaps tab is enabled.
     page.get_by_role("button", name="Heatmaps").click()
-    lane = page.locator(".lane-heatmap-simple").first
-    # .heatmap-header repeats once per view (i7/i5/combined all render into
-    # the DOM at once, x-show only toggling which is visible) -- scope the
-    # count to the first (i7, the default-visible) .table-scroll.
-    assert lane.locator(".table-scroll").first.locator(".heatmap-header").count() == len(sample_ids)
+    # The tab asks for its first lane's i7 table once shown (outside review
+    # 2026-11-06, finding 2): wait for that one table.
+    lane = page.locator("#heatmap-view .lane-heatmap-simple")
+    expect(lane.locator(".heatmap-table")).to_have_count(1)
+    assert lane.locator(".heatmap-header").count() == len(sample_ids)
     # region is the WHOLE tab -- selector buttons, description line, the
     # lane table and the legend -- not just the table, so the crop this
     # time includes the i7/i5/combined selector and the colour legend that

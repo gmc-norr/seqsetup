@@ -418,13 +418,6 @@ def test_validation_tab_swap_endpoint_removed(logged_in_client):
     assert response.status_code in (404, 405)
 
 
-def test_validation_heatmap_endpoint_removed(logged_in_client):
-    """Old GET /runs/{id}/validation/heatmap (single-lane FT fragment) is gone.
-    Alpine pre-renders all three index types into the page; no HTMX needed."""
-    response = logged_in_client.get("/runs/some-id/validation/heatmap")
-    assert response.status_code in (404, 405)
-
-
 def test_validation_errors_endpoint_removed(logged_in_client):
     """Old GET /runs/{id}/validation/errors errors-list refresh is gone.
     The validation page's Issues tab is pre-rendered; nothing HTMX-fetches

@@ -201,11 +201,13 @@ one, and which samples, before assuming a run is otherwise ready.
 Index distance heatmaps
 -------------------------
 
-The **Heatmaps** tab shows, for each lane, the pairwise Hamming distance
+The **Heatmaps** tab shows, for a lane, the pairwise Hamming distance
 between every pair of samples' indexes -- lower numbers (closer to red)
 mean a higher risk that a sequencing error could make one sample's index
-misread as another's. Separate views are available for i7 only, i5 only,
-and the two combined. The combined view adds the two distances; whether a
+misread as another's. It shows one lane and one view at a time, loaded
+when you open the tab: the **i7**, **i5** and **i7+i5** buttons pick the
+view, and when more than one lane has a heatmap, a button for each lane
+picks the lane. The combined view adds the two distances; whether a
 pair collides depends on each index on its own (see `Errors and
 warnings`_).
 

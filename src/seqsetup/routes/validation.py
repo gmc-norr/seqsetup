@@ -38,48 +38,43 @@ def _validate_run(run, ctx):
 # Per-cell data builders for Jinja2 templates
 # ---------------------------------------------------------------------------
 
-def _build_heatmap_lanes(result):
-    """Build the lanes list for _heatmaps_tab.html."""
-    lanes = []
-    for lane in sorted(result.distance_matrices.keys()):
-        matrix = result.distance_matrices[lane]
-        if len(matrix.sample_names) < 2:
-            continue
-        n = len(matrix.sample_names)
-        names = [name[:8] + ".." if len(name) > 8 else name for name in matrix.sample_names]
-        full_names = list(matrix.sample_names)
+# The three views of a lane's heatmap: the name a request gives, the matrix
+# field it draws, and its button's label.
+_HEATMAP_KINDS = {"i7": "i7_distances", "i5": "i5_distances", "combined": "combined_distances"}
+_HEATMAP_KIND_LABELS = [("i7", "i7"), ("i5", "i5"), ("combined", "i7+i5")]
 
-        def _cells_for(distances):
-            rows = []
-            for i in range(n):
-                row = []
-                for j in range(n):
-                    dist = distances[i][j]
-                    if i == j:
-                        row.append({"content": "-", "class": "heatmap-cell diagonal", "title": f"{full_names[i]} (self)"})
-                    elif dist is None:
-                        row.append({"content": "N/A", "class": "heatmap-cell no-data", "title": f"{full_names[i]} × {full_names[j]}: no distance data"})
-                    else:
-                        dist_class = min(dist, 10)
-                        row.append({
-                            "content": str(dist),
-                            "class": f"heatmap-cell dist-{dist_class}",
-                            "title": f"{full_names[i]} × {full_names[j]}: distance {dist}",
-                        })
-                rows.append(row)
-            return rows
 
-        lanes.append({
-            "lane": lane,
-            "names": names,
-            "full_names": full_names,
-            "cells": {
-                "i7": _cells_for(matrix.i7_distances),
-                "i5": _cells_for(matrix.i5_distances),
-                "combined": _cells_for(matrix.combined_distances),
-            },
-        })
-    return lanes
+def _heatmap_lanes(result):
+    """Each lane with a heatmap and its number of samples, for the buttons."""
+    return [{"lane": lane, "count": len(matrix.sample_names)}
+            for lane, matrix in sorted(result.distance_matrices.items())
+            if len(matrix.sample_names) >= 2]
+
+
+def _heatmap_lane(matrix, lane, kind):
+    """One lane's table of one kind, for _heatmap_view.html."""
+    n = len(matrix.sample_names)
+    names = [name[:8] + ".." if len(name) > 8 else name for name in matrix.sample_names]
+    full_names = list(matrix.sample_names)
+    distances = getattr(matrix, _HEATMAP_KINDS[kind])
+    rows = []
+    for i in range(n):
+        row = []
+        for j in range(n):
+            dist = distances[i][j]
+            if i == j:
+                row.append({"content": "-", "class": "heatmap-cell diagonal", "title": f"{full_names[i]} (self)"})
+            elif dist is None:
+                row.append({"content": "N/A", "class": "heatmap-cell no-data", "title": f"{full_names[i]} × {full_names[j]}: no distance data"})
+            else:
+                dist_class = min(dist, 10)
+                row.append({
+                    "content": str(dist),
+                    "class": f"heatmap-cell dist-{dist_class}",
+                    "title": f"{full_names[i]} × {full_names[j]}: distance {dist}",
+                })
+        rows.append(row)
+    return {"lane": lane, "names": names, "full_names": full_names, "cells": rows}
 
 
 def _channel_class(percent: float) -> str:
@@ -324,7 +319,8 @@ def _render_tab_contents(run_id, result, lanes_not_drawn=None):
     return {
         "issues_html": env.get_template("validation/_issues_tab.html").render(result=result),
         "heatmaps_html": env.get_template("validation/_heatmaps_tab.html").render(
-            lanes=_build_heatmap_lanes(result),
+            run_id=run_id,
+            lanes=_heatmap_lanes(result),
             lanes_not_drawn=lanes_not_drawn or {},
             heatmap_cap=index_collision_validator.MAX_HEATMAP_SAMPLES,
         ),
@@ -335,6 +331,38 @@ def _render_tab_contents(run_id, result, lanes_not_drawn=None):
             **_build_dark_cycles_ctx(result), no_channels=no_channels,
         ),
     }
+
+
+@router.get("/runs/{run_id}/validation/heatmap", response_class=HTMLResponse)
+def validation_heatmap(
+    request: Request,
+    run_id: str,
+    lane: int = 0,
+    kind: str = "i7",
+    ctx: AppContext = Depends(get_ctx),
+) -> Response:
+    """GET /runs/{run_id}/validation/heatmap?lane=&kind= — one lane's
+    index-distance table of one kind (i7, i5 or combined), with a button for
+    each other lane and kind. Read-only. The Heatmaps tab asks for it when it
+    is first shown, so the page holds no table: every lane's three tables made
+    a 96-sample, eight-lane page 30.9 MB (outside review 2026-11-06,
+    finding 2). The collision checks do not depend on it."""
+    run = ctx.run_repo.get_by_id(run_id)
+    if not run:
+        return Response("Run not found", status_code=404)
+    if kind not in _HEATMAP_KINDS:
+        return Response("Unknown heatmap kind. Reload the page.", status_code=400)
+    result = _validate_run(run, ctx)
+    lanes = _heatmap_lanes(result)
+    if lane not in [entry["lane"] for entry in lanes]:
+        return Response(f"Lane {lane} has no heatmap. Reload the page.", status_code=404)
+    return render(request, "validation/_heatmap_view.html", {
+        "run_id": run.id,
+        "lanes": lanes,
+        "kind": kind,
+        "kinds": _HEATMAP_KIND_LABELS,
+        "lane": _heatmap_lane(result.distance_matrices[lane], lane, kind),
+    })
 
 
 @router.get("/runs/{run_id}/validation", response_class=HTMLResponse)
