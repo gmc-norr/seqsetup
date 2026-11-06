@@ -209,7 +209,8 @@ when you open the tab: the **i7**, **i5** and **i7+i5** buttons pick the
 view, and when more than one lane has a heatmap, a button for each lane
 picks the lane. The combined view adds the two distances; whether a
 pair collides depends on each index on its own (see `Errors and
-warnings`_).
+warnings`_). If the table does not load, the tab says so and offers
+**Try again**; opening the tab again asks again too.
 
 .. figure:: /_static/screenshots/check/heatmaps.png
    :alt: The Heatmaps tab, with the i7/i5/combined selector and the colour legend around a 5-sample lane table, outlined, whose cells run from dark red for the closest pair to near-white for the farthest; each sample's row against itself is a plain dash, not colour-coded.
@@ -221,7 +222,8 @@ This tab is only available once a lane has more than one indexed sample --
 there is nothing to compare a single index against. A lane with more than
 200 indexed samples has no heatmap, as it would be too large to read; the
 tab says so for that lane, and the collision checks still run on it as on
-every other.
+every other. The tab opens even when every lane is that large, so you can
+read why.
 
 Color balance
 --------------

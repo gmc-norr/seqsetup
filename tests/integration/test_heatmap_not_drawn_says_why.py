@@ -8,6 +8,7 @@ lanes, showed theirs without a word about the big one (outside review
 """
 
 import html as html_lib
+import re
 
 import pytest
 
@@ -57,14 +58,21 @@ def cap_of_three(monkeypatch):
 @pytest.mark.usefixtures("cap_of_three")
 class TestALaneOverTheCap:
 
-    def test_alone_the_tab_says_why_it_is_off(self, logged_in_client, fresh_app):
+    def test_alone_the_tab_opens_to_say_why(self, logged_in_client, fresh_app):
+        """The tab was off, so the lane's own line inside it could not be read;
+        only the button's title said anything (outside review of a1bc4f6,
+        finding 4)."""
         _app, ctx, _db = fresh_app
 
         page = _page(logged_in_client, ctx, {1: 4})
 
         assert "No lanes with multiple indexed samples" not in page
-        assert ('title="No heatmap is drawn for a lane with more than 3 indexed samples. '
-                'The collision checks still ran on every lane."') in page
+        (button,) = re.findall(r"<button[^>]*>\s*Heatmaps\s*</button>", page)
+        assert "disabled" not in button
+        assert "activeTab = 'heatmaps'" in button
+        assert ("Lane 1 has 4 indexed samples, more than the 3 a heatmap is drawn for, "
+                "so it has none here. The collision checks still ran on it.") in page
+        assert 'id="heatmap-view"' not in page
 
     def test_beside_a_smaller_lane_it_is_named(self, logged_in_client, fresh_app):
         _app, ctx, _db = fresh_app
@@ -93,3 +101,5 @@ class TestNoLaneToCompare:
         page = _page(logged_in_client, ctx, {1: 1})
 
         assert 'title="No lanes with multiple indexed samples"' in page
+        (button,) = re.findall(r"<button[^>]*>\s*Heatmaps\s*</button>", page)
+        assert "disabled" in button

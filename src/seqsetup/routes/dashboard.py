@@ -58,18 +58,16 @@ def dashboard(
 def dashboard_tab(
     tab: str,
     request: Request,
+    q: str = "",
     ctx: AppContext = Depends(get_ctx),
 ) -> Response:
-    """GET /dashboard/tab/{tab} — HTMX fragment swap for tab buttons."""
+    """GET /dashboard/tab/{tab} — HTMX fragment swap for tab buttons. The
+    button sends the search box (``q``): a click while a search is on its way
+    calls that search off, so while the box holds a query the answer is that
+    search (outside review of a1bc4f6, finding 1)."""
     if tab not in _VALID_TABS:
         tab = "draft"
-    runs, unreadable = ctx.run_repo.list_readable_summaries()
-    return render(
-        request,
-        "dashboard.html",
-        {"runs": runs, "unreadable_run_ids": unreadable, "active_tab": tab},
-        block_name="dashboard_content",
-    )
+    return _dashboard_fragment(request, ctx, tab, q)
 
 
 def _dashboard_fragment(request: Request, ctx: AppContext, active_tab: str, q) -> Response:

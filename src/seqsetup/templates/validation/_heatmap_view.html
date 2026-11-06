@@ -4,7 +4,8 @@
    tab asks for it when first shown (GET /runs/{id}/validation/heatmap) and
    each button asks for its own, swapped in place of this one: the page
    holds no table, as every lane's three once made it tens of MB (outside
-   review 2026-11-06, finding 2).
+   review 2026-11-06, finding 2). Each ask takes its turn through
+   #heatmaps-tab, so the last click wins (see _heatmaps_tab.html).
 
    Inputs:
      run_id: str
@@ -23,7 +24,8 @@
                 aria-pressed="{{ 'true' if key == kind else 'false' }}"
                 hx-get="/runs/{{ run_id }}/validation/heatmap?lane={{ lane.lane }}&amp;kind={{ key }}"
                 hx-target="#heatmap-view"
-                hx-swap="outerHTML">{{ label }}</button>
+                hx-swap="outerHTML"
+                hx-sync="#heatmaps-tab:replace">{{ label }}</button>
         {% endfor %}
     </div>
     {% if lanes|length > 1 %}
@@ -35,7 +37,8 @@
                 aria-pressed="{{ 'true' if entry.lane == lane.lane else 'false' }}"
                 hx-get="/runs/{{ run_id }}/validation/heatmap?lane={{ entry.lane }}&amp;kind={{ kind }}"
                 hx-target="#heatmap-view"
-                hx-swap="outerHTML">Lane {{ entry.lane }} ({{ entry.count }} samples)</button>
+                hx-swap="outerHTML"
+                hx-sync="#heatmaps-tab:replace">Lane {{ entry.lane }} ({{ entry.count }} samples)</button>
         {% endfor %}
     </div>
     {% endif %}

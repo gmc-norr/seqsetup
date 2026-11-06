@@ -3,16 +3,26 @@
 {% set active_route = "/" %}
 
 {% block content %}
+{# Every ask that replaces #dashboard -- the search, a tab, Archive, Delete --
+   takes its turn through #dashboard-area, which no answer replaces, and sends
+   the search box. Each answer replaces the #dashboard there was when it was
+   sent, so two on their way at once lost the second, and the box read a new
+   query above the old query's runs (outside review of a1bc4f6, finding 1).
+   A search waits for the answer on its way, and only the newest waiting is
+   sent ("queue last"): calling off an Archive's answer would hide its
+   refusal. A click is sent at once and calls off the answer on its way
+   ("replace"), as a click queued behind a search would be dropped when the
+   search's answer removed its button. #}
+<div id="dashboard-area">
 {% if runs %}
-{# Search sits outside #dashboard so typing is never interrupted by a swap.
-   hx-sync replace: only the latest query's answer is shown. #}
+{# Search sits outside #dashboard so typing is never interrupted by a swap. #}
 <div class="dashboard-search">
     <label for="dashboard-search" class="sr-only">Search runs</label>
     <input type="search" id="dashboard-search" name="q" class="dashboard-search-input"
            placeholder="Search by run name or sample ID" autocomplete="off"
            hx-get="/dashboard/search"
            hx-trigger="input changed delay:300ms, search"
-           hx-sync="this:replace"
+           hx-sync="#dashboard-area:queue last"
            hx-target="#dashboard"
            hx-swap="outerHTML">
 </div>
@@ -67,7 +77,9 @@
         <button class="px-4 py-2 -mb-px border-b-2 {% if key == active_tab %}border-primary font-semibold text-primary{% else %}border-transparent text-slate-600 hover:text-slate-900{% endif %}"
                 hx-get="/dashboard/tab/{{ key }}"
                 hx-target="#dashboard"
-                hx-swap="outerHTML">
+                hx-swap="outerHTML"
+                hx-sync="#dashboard-area:replace"
+                hx-include="#dashboard-search">
             {{ label }} <span class="badge badge--neutral">{{ counts[key] }}</span>
         </button>
         {% endfor %}
@@ -98,4 +110,5 @@
 </div>
 {% endif %}
 {% endblock %}
+</div>
 {% endblock %}

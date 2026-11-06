@@ -8,6 +8,8 @@ button now sends the box's query, and the answer is that search again; with
 no query it is the tab, as before.
 """
 
+import re
+
 import pytest
 
 from seqsetup.models.sample import Sample
@@ -95,3 +97,57 @@ class TestTheButtonsSendTheSearch:
                    if f'hx-post="/runs/{ready}/archive"' in b or f'hx-delete="/runs/{draft}"' in b]
         assert buttons
         assert all('hx-include="#dashboard-search"' in b for b in buttons)
+
+
+class TestTheListFollowsTheBox:
+    """A search typed while Archive was on its way: both answers replaced
+    #dashboard, and whichever landed second showed the old query's runs under
+    the new query, or landed on the #dashboard the first had removed (outside
+    review of a1bc4f6, finding 1). Every ask that replaces #dashboard now takes
+    its turn through #dashboard-area, which no answer replaces: a search waits
+    for the answer on its way, and only the newest one waiting is sent; a
+    click is sent at once and calls off the answer on its way. Each one sends
+    the box, so whichever lands last shows what the box says."""
+
+    def test_every_ask_that_replaces_the_list_takes_its_turn(self, logged_in_client, fresh_app):
+        _app, ctx, _db = fresh_app
+        _make_run(ctx, "A draft")
+        _make_run(ctx, "A ready run", RunStatus.READY, samples=1)
+        _make_run(ctx, "An archived run", RunStatus.ARCHIVED, samples=1)
+
+        pages = [logged_in_client.get("/").text]
+        pages += [logged_in_client.get(f"/dashboard/tab/{tab}").text for tab in ("ready", "archived")]
+        asks = [tag for text in pages
+                for tag in re.findall(r"<(?:input|button)\b[^>]*hx-target=\"#dashboard\"[^>]*>", text)]
+
+        (search,) = {tag for tag in asks if 'id="dashboard-search"' in tag}
+        assert 'hx-sync="#dashboard-area:queue last"' in search
+        clicks = [tag for tag in asks if tag != search]
+        assert {re.search(r'hx-(get|post|delete)="([^"]+)"', t).group(1) for t in clicks} == {
+            "get", "post", "delete"}
+        for tag in clicks:
+            assert 'hx-sync="#dashboard-area:replace"' in tag, tag
+            assert 'hx-include="#dashboard-search"' in tag, tag
+        assert pages[0].count('<div id="dashboard-area">') == 1
+        assert pages[0].index('<div id="dashboard-area">') < pages[0].index('id="dashboard-search"')
+
+    def test_a_tab_asked_with_a_search_answers_the_search(self, logged_in_client, fresh_app):
+        _app, ctx, _db = fresh_app
+        run_id = _make_run(ctx, "Findme", RunStatus.READY, samples=1)
+
+        resp = logged_in_client.get("/dashboard/tab/draft", params={"q": "Findme"}, headers=HX)
+
+        assert resp.status_code == 200
+        assert SEARCH in resp.text
+        assert f'id="run-item-{run_id}"' in resp.text
+
+    @pytest.mark.parametrize("params", [{}, {"q": ""}, {"q": "  "}])
+    def test_a_tab_asked_with_no_search_is_the_tab(self, logged_in_client, fresh_app, params):
+        _app, ctx, _db = fresh_app
+        _make_run(ctx, "Plain", RunStatus.READY, samples=1)
+
+        resp = logged_in_client.get("/dashboard/tab/ready", params=params, headers=HX)
+
+        assert resp.status_code == 200
+        assert SEARCH not in resp.text
+        assert "Plain" in resp.text

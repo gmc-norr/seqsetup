@@ -400,7 +400,6 @@ def validation_page(
         "dark_cycle_count": dark_cycle_count,
         "has_matrices": has_matrices,
         "lanes_not_drawn": lanes_not_drawn,
-        "heatmap_cap": index_collision_validator.MAX_HEATMAP_SAMPLES,
         "has_color_balance": bool(result.color_balance),
         "can_mark_ready": result.error_count == 0,
         **_render_tab_contents(run_id, result, lanes_not_drawn),

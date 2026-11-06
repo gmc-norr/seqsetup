@@ -73,7 +73,11 @@ class TestThePageHoldsNoHeatmap:
         assert 'class="heatmap-table"' not in page
         (view,) = re.findall(r'<div id="heatmap-view"[^>]*>', page)
         assert f'hx-get="/runs/{RUN}/validation/heatmap?lane=1&amp;kind=i7"' in view
-        assert 'hx-trigger="intersect once"' in view
+        # Asked again each time it is shown, and on Try again, until it loads
+        # (outside review of a1bc4f6, finding 3).
+        assert 'hx-trigger="intersect, retry"' in view
+        assert 'hx-sync="#heatmaps-tab:replace"' in view
+        assert len(re.findall(r'<div class="heatmaps-tab-content" id="heatmaps-tab">', page)) == 1
 
     def test_96_samples_on_eight_lanes_make_a_small_page(self, logged_in_client, fresh_app):
         _app, ctx, _db = fresh_app
@@ -128,6 +132,10 @@ class TestOneLaneOfOneKind:
             (f"{base}lane=3&amp;kind=i5", "false")]
         assert len(buttons) == 6
         assert all('hx-target="#heatmap-view"' in b for b in buttons)
+        # Every ask goes through the tab, which no answer replaces: the last
+        # click calls off the one before it (outside review of a1bc4f6,
+        # finding 2).
+        assert all('hx-sync="#heatmaps-tab:replace"' in b for b in buttons)
 
     def test_one_lane_shows_no_lane_buttons(self, logged_in_client, fresh_app):
         _app, ctx, _db = fresh_app

@@ -1,9 +1,16 @@
 {#
    Heatmaps tab content. It holds no table: #heatmap-view asks for the first
-   lane's i7 table when the tab is first shown (hx-trigger "intersect once"
-   fires once it is visible), and that answer brings the buttons for each
+   lane's i7 table when the tab is shown (hx-trigger "intersect" fires each
+   time it becomes visible), and that answer brings the buttons for each
    kind and lane (validation/_heatmap_view.html; outside review 2026-11-06,
-   finding 2).
+   finding 2). Until an answer lands it asks again each time the tab is
+   opened, and a failed ask says so and offers Try again: "intersect once"
+   was spent on a failure, and the tab said "Loading the heatmap…" for good
+   (outside review of a1bc4f6, finding 3). Every ask, the buttons' too, takes
+   its turn through #heatmaps-tab, which no answer replaces ("replace": the
+   newest ask calls off the one on its way). Each answer replaces the
+   #heatmap-view there was when it was sent, so i5 then i7+i5 clicked at once
+   left the screen on i5 (finding 2 of that review).
 
    Inputs:
      run_id:          str
@@ -12,7 +19,7 @@
                       with more than heatmap_cap, which has no heatmap
      heatmap_cap:     int — the most indexed samples a lane's heatmap is drawn for
 #}
-<div class="heatmaps-tab-content">
+<div class="heatmaps-tab-content" id="heatmaps-tab">
     {% if not lanes and lanes_not_drawn %}
     {% for lane, count in lanes_not_drawn.items() %}
     <p class="no-data-message">Lane {{ lane }} has {{ count }} indexed samples, more than the {{ heatmap_cap }} a heatmap is drawn for, so it has none here. The collision checks still ran on it.</p>
@@ -25,9 +32,15 @@
     {% endfor %}
     <div id="heatmap-view"
          hx-get="/runs/{{ run_id }}/validation/heatmap?lane={{ lanes[0].lane }}&amp;kind=i7"
-         hx-trigger="intersect once"
-         hx-swap="outerHTML">
-        <p class="heatmap-description">Loading the heatmap…</p>
+         hx-trigger="intersect, retry"
+         hx-sync="#heatmaps-tab:replace"
+         hx-swap="outerHTML"
+         x-data="{ failed: false }"
+         x-on:htmx:before-request.self="failed = false"
+         x-on:htmx:after-request.self="failed = !$event.detail.successful">
+        <p class="heatmap-description" x-show="!failed">Loading the heatmap…</p>
+        <p class="heatmap-description" x-show="failed" x-cloak>The heatmap did not load.
+            <button type="button" class="heatmap-toggle" x-on:click="$dispatch('retry')">Try again</button></p>
     </div>
     <div class="heatmap-legend">
         <span class="legend-label">Distance: </span>
