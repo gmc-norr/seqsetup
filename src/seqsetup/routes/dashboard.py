@@ -96,11 +96,14 @@ def _dashboard_fragment(request: Request, ctx: AppContext, active_tab: str, q) -
 def dashboard_search(
     request: Request,
     q: str = "",
+    tab: str = "",
     ctx: AppContext = Depends(get_ctx),
 ) -> Response:
-    """GET /dashboard/search?q= — runs whose name or a sample ID contains q,
-    in every status. Read-only. An empty query gives back the tabs."""
-    return _dashboard_fragment(request, ctx, "draft", q)
+    """GET /dashboard/search?q=&tab= — runs whose name or a sample ID contains
+    q, in every status. Read-only. An empty query gives back the tabs, on the
+    one the page shows (``tab``, sent by the box), so the box's refresh after
+    an Archive or Delete keeps it."""
+    return _dashboard_fragment(request, ctx, tab if tab in _VALID_TABS else "draft", q)
 
 
 @router.post("/runs/{run_id}/archive", response_class=HTMLResponse)
@@ -115,9 +118,10 @@ def archive_run(
     Returns the refreshed dashboard fragment on success, with the
     active_tab restored to the tab the user was on (draft/ready) —
     NOT switched to archived. State-machine enforced via
-    check_status_transition. The button sends the search box (``q``):
-    while it holds a query the answer is that search again, as the box
-    still shows it (outside review 2026-11-06, finding 5).
+    check_status_transition. With the search box (``q``) holding a query
+    the answer is that search again (outside review 2026-11-06, finding 5).
+    The dashboard's button swaps no answer: once it succeeds the box asks
+    again for what it shows (app.js; outside review of ff4ab48).
     """
     if run.status == RunStatus.ARCHIVED:
         return Response("Run is already archived", status_code=403)

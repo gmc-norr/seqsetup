@@ -1228,6 +1228,23 @@ document.body.addEventListener('htmx:beforeSend', function(event) {
     });
 });
 
+// The dashboard's Archive and Delete swap no answer (data-refreshes-dashboard,
+// _dashboard_run_table.html): once one succeeds, the search box asks again
+// for what it shows, taking its turn with the other reads (dashboard.html).
+// Hooked on the request itself, as above: a search's answer may have removed
+// the button by then, and htmx's events on it would reach nothing.
+document.body.addEventListener('htmx:beforeSend', function(event) {
+    const source = event.detail.elt;
+    const xhr = event.detail.xhr;
+    if (!xhr || !source || !source.hasAttribute('data-refreshes-dashboard')) return;
+    xhr.addEventListener('load', function() {
+        if (xhr.status < 200 || xhr.status >= 300) return;
+        const box = document.getElementById('dashboard-search');
+        if (box) htmx.trigger(box, 'refresh');
+        else window.location.reload();
+    });
+});
+
 // The Override Cycles and mismatch boxes of a sample row (data-row-setting,
 // wizard/_sample_row.html) save on change, and their answer replaces nothing
 // (hx-swap none): the box takes the value the server stored only while it

@@ -3,16 +3,19 @@
 {% set active_route = "/" %}
 
 {% block content %}
-{# Every ask that replaces #dashboard -- the search, a tab, Archive, Delete --
-   takes its turn through #dashboard-area, which no answer replaces, and sends
-   the search box. Each answer replaces the #dashboard there was when it was
-   sent, so two on their way at once lost the second, and the box read a new
-   query above the old query's runs (outside review of a1bc4f6, finding 1).
-   A search waits for the answer on its way, and only the newest waiting is
-   sent ("queue last"): calling off an Archive's answer would hide its
-   refusal. A click is sent at once and calls off the answer on its way
-   ("replace"), as a click queued behind a search would be dropped when the
-   search's answer removed its button. #}
+{# Only the reads replace #dashboard -- the search box and the tab buttons --
+   and they take turns through #dashboard-area, which no answer replaces
+   ("replace": the newest calls off the one on its way). Each sends the box
+   and the tab it shows (#dashboard-tab), so the list ends on what the box
+   says. Each answer replaces the #dashboard there was when it was sent, so
+   two on their way at once lost the second, and the box read a new query
+   above the old query's runs (outside review of a1bc4f6, finding 1).
+   Archive and Delete take no turn and swap nothing (_dashboard_run_table.html):
+   a click waiting its turn was dropped when a search's answer removed its
+   button, and htmx calls off the answer on its way before it asks a
+   button's question, so a No lost the answer before it (outside review of
+   ff4ab48, findings 1 and 2). Once one succeeds, app.js asks the box to
+   refresh. #}
 <div id="dashboard-area">
 {% if runs %}
 {# Search sits outside #dashboard so typing is never interrupted by a swap. #}
@@ -21,8 +24,9 @@
     <input type="search" id="dashboard-search" name="q" class="dashboard-search-input"
            placeholder="Search by run name or sample ID" autocomplete="off"
            hx-get="/dashboard/search"
-           hx-trigger="input changed delay:300ms, search"
-           hx-sync="#dashboard-area:queue last"
+           hx-trigger="input changed delay:300ms, search, refresh"
+           hx-sync="#dashboard-area:replace"
+           hx-include="#dashboard-tab"
            hx-target="#dashboard"
            hx-swap="outerHTML">
 </div>
@@ -71,6 +75,7 @@
         | sort(attribute='updated_at', reverse=True)
         | list %}
 <div id="dashboard" class="space-y-4">
+    <input type="hidden" id="dashboard-tab" name="tab" value="{{ active_tab }}">
     {% include "_dashboard_unreadable.html" %}
     <div class="flex gap-2 border-b">
         {% for key, label in [('draft', 'Draft'), ('ready', 'Ready'), ('archived', 'Archived')] %}
