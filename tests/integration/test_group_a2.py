@@ -18,7 +18,13 @@ from .conftest import hold_edit_lock
 ORIGIN = {"Origin": "http://testserver"}
 I100 = InstrumentPlatform.MISEQ_I100
 NOVASEQ_X = InstrumentPlatform.NOVASEQ_X
-EMPTY_CONTAINER = '<div id="i5-workflow-config" class="form-group empty:hidden"></div>'
+
+
+def _no_select(value: str, oob: str = "") -> str:
+    """The container with no select: hidden, carrying the workflow the page
+    shows for Continue to compare (outside review of 7c6fa41, finding 2)."""
+    return (f'<div id="i5-workflow-config" class="form-group hidden"{oob}>'
+            f'<input type="hidden" name="i5_workflow" value="{value}"></div>')
 
 
 def _draft(ctx, run_id: str, platform=I100, flowcell: str = "5M", reagent: int = 100,
@@ -82,10 +88,7 @@ class TestANewRunGetsTheStandardWorkflow:
 
         assert resp.status_code == 200
         assert ctx.run_repo.get_by_id(run.id).i5_workflow == "Standard"
-        assert _workflow_select(resp.text) == (
-            '<div id="i5-workflow-config" class="form-group empty:hidden" '
-            'hx-swap-oob="true"></div>'
-        )
+        assert _workflow_select(resp.text) == _no_select("Standard", ' hx-swap-oob="true"')
 
 
 # The i100 as a lab's own file may list it, with two workflows: the shipped one
@@ -173,7 +176,7 @@ class TestTheSetupPage:
         _app, ctx, _db = fresh_app
         run = _draft(ctx, "a2-page-nx", platform=NOVASEQ_X, flowcell="10B", reagent=300,
                      i5_workflow="Standard")
-        assert _workflow_select(self._page(logged_in_client, run.id)) == EMPTY_CONTAINER
+        assert _workflow_select(self._page(logged_in_client, run.id)) == _no_select("Standard")
 
     def test_an_unlisted_workflow_is_shown_as_not_available(self, logged_in_client, fresh_app):
         _app, ctx, _db = fresh_app
@@ -492,7 +495,7 @@ class TestAnInstrumentLeftOutOfTheSync:
         setup = logged_in_client.get(f"/runs/new/step/1?run_id={run.id}")
         assert setup.status_code == 200
         assert (I100.value, True, f"{I100.value} (not available)") in _platform_options(setup.text)
-        assert _workflow_select(setup.text) == EMPTY_CONTAINER
+        assert _workflow_select(setup.text) == _no_select(run.i5_workflow)
 
     def test_the_instrument_route_refuses_it(self, logged_in_client, fresh_app):
         from .test_group_1c import _clean_run

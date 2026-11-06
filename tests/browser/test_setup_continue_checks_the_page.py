@@ -12,6 +12,9 @@ import pytest
 from playwright.sync_api import expect
 
 NOVASEQ_6000 = "NovaSeq 6000"
+BOXES = ("#instrument_platform", "#flowcell-select", "#reagent-kit-select", "#i5_workflow",
+         "#run_name", "#run_description", "#read1_cycles", "#read2_cycles",
+         "#index1_cycles", "#index2_cycles")
 
 
 @pytest.fixture
@@ -65,6 +68,9 @@ def _continue_is_refused(page, held):
     page.wait_for_load_state("networkidle")
     assert "/runs/new/step/1" in page.url
     expect(page.locator("#error-banner")).to_contain_text(f"The run has {held}.")
+    for box in BOXES:
+        if page.locator(box).count():
+            expect(page.locator(box)).to_be_enabled()
 
 
 @pytest.mark.browser
@@ -117,6 +123,35 @@ def test_a_refused_reagent_kit(logged_in_page, base_url, app_ctx, created_runs):
 
     _continue_is_refused(page, f"Reagent Kit: {kept} cycles")
     assert app_ctx.run_repo.get_by_id(run_id).reagent_cycles == int(kept)
+
+
+@pytest.mark.browser
+def test_the_boxes_are_off_while_continue_is_on_its_way(
+        logged_in_page, base_url, app_ctx, created_runs):
+    """Outside review of 7c6fa41, finding 1: a pick made while Continue was
+    on its way queued behind it, and Continue went on to the run before that
+    pick was saved."""
+    page = logged_in_page
+    run_id = _new_run(page, created_runs)
+    _settled(page, "/instrument", lambda: page.select_option("#instrument_platform", NOVASEQ_6000))
+    held = []
+    page.route("**/setup", lambda route: held.append(route))
+    try:
+        page.click("#wizard-nav-step-1 .btn-primary")
+        for _ in range(100):
+            if held:
+                break
+            page.wait_for_timeout(50)
+        assert held, "Continue was not sent"
+
+        for box in (*BOXES, "#wizard-nav-step-1 .btn-primary", "text=Cancel"):
+            expect(page.locator(box)).to_be_disabled()
+        held[0].continue_()
+    finally:
+        page.unroute("**/setup")
+
+    page.wait_for_url(f"{base_url}/runs/{run_id}")
+    assert app_ctx.run_repo.get_by_id(run_id).i5_workflow == "v1.5 reagents"
 
 
 @pytest.mark.browser

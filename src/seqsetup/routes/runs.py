@@ -233,9 +233,10 @@ def _with_fresh_version(response: Response, form, run: SequencingRun) -> Respons
 
 
 _SETUP_SHOWN_DIFFERS = (
-    "The page shows a setting whose own save did not go through, so nothing was "
-    "saved. The run has {held}. Pick it again, or reload the page to see the run "
-    "as it is.")
+    "The page shows a setting the run does not have, so nothing was saved: its "
+    "own save did not go through, or the run's settings changed since the page "
+    "was opened. The run has {held}. Reload the page to see the run as it is, "
+    "then make your change again.")
 
 
 def _setup_page_shows_another_run(form, run: SequencingRun) -> Optional[Response]:
@@ -248,9 +249,11 @@ def _setup_page_shows_another_run(form, run: SequencingRun) -> Optional[Response
     every control shows (hx-include of #run-setup-fields), so each is
     compared with the run before anything is saved: 400 when one is not sent
     exactly once, 409 naming what the run has when one differs (outside
-    review 2026-11-06, finding 1). The i5 workflow is on the page only when
-    the instrument lists more than one, or the run's is not listed
-    (wizard/_i5_workflow_select.html); no stored workflow shows the standard one.
+    review 2026-11-06, finding 1). The page always sends the i5 workflow it
+    stands for, in a hidden field when it shows no select
+    (wizard/_i5_workflow_select.html), and no stored workflow means the
+    standard one. The message says to reload: picking the value a select
+    already shows sends nothing (outside review of 7c6fa41, findings 2 and 3).
     """
     names = i5_workflow_names(run.instrument_platform.value) or []
     i5_held = run.i5_workflow or (names[0] if names else "")
@@ -260,9 +263,8 @@ def _setup_page_shows_another_run(form, run: SequencingRun) -> Optional[Response
         ("flowcell_type", "Flowcell", run.flowcell_type, run.flowcell_type or "none set"),
         ("reagent_cycles", "Reagent Kit", str(run.reagent_cycles),
          f"{run.reagent_cycles} cycles"),
+        ("i5_workflow", "i5 workflow", i5_held, i5_held),
     ]
-    if "i5_workflow" in form or len(names) > 1 or (names and i5_held not in names):
-        shown.append(("i5_workflow", "i5 workflow", i5_held, i5_held))
     missing = [key for key, *_ in shown if key not in form]
     if missing:
         return Response(f"Missing field(s): {', '.join(missing)}", status_code=400)
