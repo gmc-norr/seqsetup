@@ -16,6 +16,7 @@ from starlette.responses import HTMLResponse, Response
 
 from ..context import AppContext
 from ..models.validation import ColorBalanceStatus
+from ..services import index_collision_validator
 from ..services.validation import ValidationService
 from ..templating import render, templates
 from .dependencies import get_ctx
@@ -310,8 +311,11 @@ def _build_dark_cycles_ctx(result):
     }
 
 
-def _render_tab_contents(run_id, result):
-    """Pre-render each tab's body to an HTML string for Jinja2 |safe interpolation."""
+def _render_tab_contents(run_id, result, lanes_not_drawn=None):
+    """Pre-render each tab's body to an HTML string for Jinja2 |safe interpolation.
+
+    ``lanes_not_drawn``: lane -> indexed samples, for each lane too large for
+    a heatmap (``lanes_too_large_to_draw``), which the Heatmaps tab names."""
     env = templates.env
     # Colour balance on, but no dye channels: the checks did not run
     # (color_balance_without_channels), so "no indexed samples" would be the
@@ -321,6 +325,8 @@ def _render_tab_contents(run_id, result):
         "issues_html": env.get_template("validation/_issues_tab.html").render(result=result),
         "heatmaps_html": env.get_template("validation/_heatmaps_tab.html").render(
             lanes=_build_heatmap_lanes(result),
+            lanes_not_drawn=lanes_not_drawn or {},
+            heatmap_cap=index_collision_validator.MAX_HEATMAP_SAMPLES,
         ),
         "color_balance_html": env.get_template("validation/_color_balance_tab.html").render(
             **_build_color_balance_ctx(result), no_channels=no_channels,
@@ -347,6 +353,11 @@ def validation_page(
     warning_count = result.warning_count
     issue_count = error_count + warning_count
     has_matrices = bool(result.distance_matrices)
+    # A lane over the drawing cap has no heatmap, though its collisions were
+    # checked: say so rather than "no lanes with multiple indexed samples"
+    # (outside review 2026-11-06, finding 6).
+    lanes_not_drawn = index_collision_validator.IndexCollisionValidator.lanes_too_large_to_draw(
+        run, ctx.instrument_config)
     color_balance_enabled = result.color_balance_enabled
     color_balance_issues = result.color_balance_issue_count
     dark_cycle_count = len(result.dark_cycle_errors)
@@ -360,8 +371,10 @@ def validation_page(
         "color_balance_issues": color_balance_issues,
         "dark_cycle_count": dark_cycle_count,
         "has_matrices": has_matrices,
+        "lanes_not_drawn": lanes_not_drawn,
+        "heatmap_cap": index_collision_validator.MAX_HEATMAP_SAMPLES,
         "has_color_balance": bool(result.color_balance),
         "can_mark_ready": result.error_count == 0,
-        **_render_tab_contents(run_id, result),
+        **_render_tab_contents(run_id, result, lanes_not_drawn),
     }
     return render(request, "validation/page.html", ctx_dict)

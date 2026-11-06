@@ -294,27 +294,7 @@ class IndexCollisionValidator:
         Returns:
             Dict mapping lane number to IndexDistanceMatrix for samples in that lane
         """
-        # Determine total lanes from flowcell
-        total_lanes = get_lanes_for_flowcell(
-            run.instrument_platform, run.flowcell_type, instrument_config
-        )
-        all_lanes = list(range(1, total_lanes + 1))
-
-        # Group samples by lane
-        lane_samples: dict[int, list[Sample]] = defaultdict(list)
-
-        for sample in run.samples:
-            if not sample.has_index:
-                continue  # Skip samples without indexes
-
-            if sample.lanes:
-                # Sample assigned to specific lanes
-                for lane in sample.lanes:
-                    lane_samples[lane].append(sample)
-            else:
-                # Empty lanes = all lanes
-                for lane in all_lanes:
-                    lane_samples[lane].append(sample)
+        lane_samples = cls._indexed_samples_by_lane(run, instrument_config)
 
         # Calculate matrix for each lane
         matrices: dict[int, IndexDistanceMatrix] = {}
@@ -338,6 +318,42 @@ class IndexCollisionValidator:
             matrices[lane] = cls._calculate_lane_distances(samples)
 
         return matrices
+
+    @classmethod
+    def lanes_too_large_to_draw(cls, run: SequencingRun, instrument_config=None) -> dict[int, int]:
+        """Each lane whose heatmap calculate_index_distances leaves out for its
+        size, with its number of indexed samples, so a page can say why it
+        has none (outside review 2026-11-06, finding 6). The collision
+        checks run on these lanes as on every other."""
+        lane_samples = cls._indexed_samples_by_lane(run, instrument_config)
+        return {lane: len(samples) for lane, samples in sorted(lane_samples.items())
+                if len(samples) > MAX_HEATMAP_SAMPLES}
+
+    @classmethod
+    def _indexed_samples_by_lane(cls, run: SequencingRun,
+                                 instrument_config=None) -> dict[int, list[Sample]]:
+        """The run's indexed samples in each lane; a sample with no lanes is in
+        every lane of its flowcell."""
+        total_lanes = get_lanes_for_flowcell(
+            run.instrument_platform, run.flowcell_type, instrument_config
+        )
+        all_lanes = list(range(1, total_lanes + 1))
+
+        lane_samples: dict[int, list[Sample]] = defaultdict(list)
+
+        for sample in run.samples:
+            if not sample.has_index:
+                continue  # Skip samples without indexes
+
+            if sample.lanes:
+                # Sample assigned to specific lanes
+                for lane in sample.lanes:
+                    lane_samples[lane].append(sample)
+            else:
+                # Empty lanes = all lanes
+                for lane in all_lanes:
+                    lane_samples[lane].append(sample)
+        return lane_samples
 
     @classmethod
     def _check_lane_collisions(

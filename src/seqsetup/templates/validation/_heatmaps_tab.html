@@ -8,9 +8,16 @@
                full_names: list[str]      (full sample names for cell titles)
                cells:      dict[str, list[list[dict]]] keyed by 'i7'/'i5'/'combined';
                            each cell dict: {content, class, title}
+     lanes_not_drawn: dict[int, int] — lane -> indexed samples, for each lane
+                      with more than heatmap_cap, which has no heatmap
+     heatmap_cap:     int — the most indexed samples a lane's heatmap is drawn for
 #}
 <div class="heatmaps-tab-content" x-data="{ heatmapType: 'i7' }">
-    {% if not lanes %}
+    {% if not lanes and lanes_not_drawn %}
+    {% for lane, count in lanes_not_drawn.items() %}
+    <p class="no-data-message">Lane {{ lane }} has {{ count }} indexed samples, more than the {{ heatmap_cap }} a heatmap is drawn for, so it has none here. The collision checks still ran on it.</p>
+    {% endfor %}
+    {% elif not lanes %}
     <p class="no-data-message">No lanes with multiple indexed samples</p>
     {% else %}
     <div class="global-heatmap-controls">
@@ -23,6 +30,9 @@
         {% endfor %}
     </div>
     <p class="heatmap-description">Lower values (red) indicate potential collision risk.</p>
+    {% for lane, count in lanes_not_drawn.items() %}
+    <p class="heatmap-description">Lane {{ lane }} has {{ count }} indexed samples, more than the {{ heatmap_cap }} a heatmap is drawn for, so it has none here. The collision checks still ran on it.</p>
+    {% endfor %}
     <div class="lane-heatmaps">
         {% for lane in lanes %}
         <div class="lane-heatmap-simple">

@@ -90,8 +90,10 @@ sample ID it contains, across all three statuses.
 
    Searching by run name -- the tabs are replaced by a match count and the one matching run, its status shown as a badge.
 
-Search results list which sample IDs matched under each run. Clear the
-search box to see the tabs again.
+Search results list which sample IDs matched under each run. Archiving or
+deleting a run from the results keeps the search: the list shows the same
+search again, with the run's new status or without the deleted run. Clear
+the search box to see the tabs again.
 
 .. note::
    Search matches a sample ID that contains what you typed, anywhere in

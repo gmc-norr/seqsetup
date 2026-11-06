@@ -216,7 +216,10 @@ warnings`_).
    riskier pairs.
 
 This tab is only available once a lane has more than one indexed sample --
-there is nothing to compare a single index against.
+there is nothing to compare a single index against. A lane with more than
+200 indexed samples has no heatmap, as it would be too large to read; the
+tab says so for that lane, and the collision checks still run on it as on
+every other.
 
 Color balance
 --------------

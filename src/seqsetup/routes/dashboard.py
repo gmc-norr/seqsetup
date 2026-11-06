@@ -9,6 +9,7 @@ the HTMX swap targets (tab/archive/delete) re-render just the
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from starlette.datastructures import FormData
 from starlette.responses import HTMLResponse, Response
 
 from ..context import AppContext
@@ -19,7 +20,7 @@ from ..repositories.base import ConflictError
 from ..services import edit_locks
 from ..services.audit_log import audit
 from ..templating import render
-from .dependencies import get_archivable_run, get_ctx, saving_run
+from .dependencies import get_archivable_run, get_ctx, saving_run, submitted_form
 from .utils import check_status_transition, get_username, sanitize_string
 from ..utils.clock import utcnow
 
@@ -71,15 +72,11 @@ def dashboard_tab(
     )
 
 
-@router.get("/dashboard/search", response_class=HTMLResponse)
-def dashboard_search(
-    request: Request,
-    q: str = "",
-    ctx: AppContext = Depends(get_ctx),
-) -> Response:
-    """GET /dashboard/search?q= — runs whose name or a sample ID contains q,
-    in every status. Read-only. An empty query gives back the tabs."""
-    query = sanitize_string(q, 256)
+def _dashboard_fragment(request: Request, ctx: AppContext, active_tab: str, q) -> Response:
+    """The part of the dashboard below the search box: the runs whose name or
+    a sample ID contains ``q``, in every status, when ``q`` holds a query;
+    otherwise the ``active_tab`` tab."""
+    query = sanitize_string(q, 256) if isinstance(q, str) else ""
     runs, unreadable = ctx.run_repo.list_readable_summaries()
     search = None
     if query:
@@ -91,15 +88,27 @@ def dashboard_search(
     return render(
         request,
         "dashboard.html",
-        {"runs": runs, "unreadable_run_ids": unreadable, "active_tab": "draft",
+        {"runs": runs, "unreadable_run_ids": unreadable, "active_tab": active_tab,
          "search": search},
         block_name="dashboard_content",
     )
 
 
+@router.get("/dashboard/search", response_class=HTMLResponse)
+def dashboard_search(
+    request: Request,
+    q: str = "",
+    ctx: AppContext = Depends(get_ctx),
+) -> Response:
+    """GET /dashboard/search?q= — runs whose name or a sample ID contains q,
+    in every status. Read-only. An empty query gives back the tabs."""
+    return _dashboard_fragment(request, ctx, "draft", q)
+
+
 @router.post("/runs/{run_id}/archive", response_class=HTMLResponse)
 def archive_run(
     request: Request,
+    form: FormData = Depends(submitted_form),
     run: SequencingRun = Depends(get_archivable_run),
     ctx: AppContext = Depends(get_ctx),
 ) -> Response:
@@ -108,7 +117,9 @@ def archive_run(
     Returns the refreshed dashboard fragment on success, with the
     active_tab restored to the tab the user was on (draft/ready) —
     NOT switched to archived. State-machine enforced via
-    check_status_transition.
+    check_status_transition. The button sends the search box (``q``):
+    while it holds a query the answer is that search again, as the box
+    still shows it (outside review 2026-11-06, finding 5).
     """
     if run.status == RunStatus.ARCHIVED:
         return Response("Run is already archived", status_code=403)
@@ -127,18 +138,13 @@ def archive_run(
         target=run.id,
         from_status=previous_status,
     )
-    runs, unreadable = ctx.run_repo.list_readable_summaries()
-    return render(
-        request,
-        "dashboard.html",
-        {"runs": runs, "unreadable_run_ids": unreadable, "active_tab": previous_tab},
-        block_name="dashboard_content",
-    )
+    return _dashboard_fragment(request, ctx, previous_tab, form.get("q", ""))
 
 
 @router.delete("/runs/{run_id}", response_class=HTMLResponse)
 def delete_run(
     request: Request,
+    q: str = "",
     run: SequencingRun = Depends(get_archivable_run),
     ctx: AppContext = Depends(get_ctx),
 ) -> Response:
@@ -218,13 +224,9 @@ def delete_run(
         kept_copy=copy is not None,
         **copy_detail,
     )
-    runs, unreadable = ctx.run_repo.list_readable_summaries()
-    return render(
-        request,
-        "dashboard.html",
-        {"runs": runs, "unreadable_run_ids": unreadable, "active_tab": previous_status},
-        block_name="dashboard_content",
-    )
+    # The button sends the search box (``q``, in the query string: htmx 2
+    # puts a DELETE's values there), as Archive does.
+    return _dashboard_fragment(request, ctx, previous_status, q)
 
 
 def _start_copy(ctx: AppContext, run: SequencingRun, actor: str) -> DeletedRun:

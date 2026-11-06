@@ -50,7 +50,7 @@
                 Heatmaps
             </button>
             {% else %}
-            <button type="button" disabled class="px-4 py-2 -mb-px border-b-2 border-transparent text-slate-400 cursor-not-allowed" title="No lanes with multiple indexed samples">
+            <button type="button" disabled class="px-4 py-2 -mb-px border-b-2 border-transparent text-slate-400 cursor-not-allowed" title="{% if lanes_not_drawn %}No heatmap is drawn for a lane with more than {{ heatmap_cap }} indexed samples. The collision checks still ran on every lane.{% else %}No lanes with multiple indexed samples{% endif %}">
                 Heatmaps
             </button>
             {% endif %}
