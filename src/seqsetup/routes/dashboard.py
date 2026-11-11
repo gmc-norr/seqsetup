@@ -1,9 +1,8 @@
-"""Dashboard routes — the main landing page (/), tab switching,
-and run archive/delete actions.
+"""Dashboard routes — the main landing page (/), the one request the page
+makes for its list (/dashboard/search), and run archive/delete actions.
 
-Migrated to APIRouter. The page returns the full Jinja2 shell;
-the HTMX swap targets (tab/archive/delete) re-render just the
-{% block dashboard_content %} fragment via block_name="dashboard_content".
+The page returns the full Jinja2 shell; the list's answer re-renders just
+the {% block dashboard_content %} fragment via block_name="dashboard_content".
 """
 
 import logging
@@ -54,22 +53,6 @@ def dashboard(
     )
 
 
-@router.get("/dashboard/tab/{tab}", response_class=HTMLResponse)
-def dashboard_tab(
-    tab: str,
-    request: Request,
-    q: str = "",
-    ctx: AppContext = Depends(get_ctx),
-) -> Response:
-    """GET /dashboard/tab/{tab} — HTMX fragment swap for tab buttons. The
-    button sends the search box (``q``): a click while a search is on its way
-    calls that search off, so while the box holds a query the answer is that
-    search (outside review of a1bc4f6, finding 1)."""
-    if tab not in _VALID_TABS:
-        tab = "draft"
-    return _dashboard_fragment(request, ctx, tab, q)
-
-
 def _dashboard_fragment(request: Request, ctx: AppContext, active_tab: str, q) -> Response:
     """The part of the dashboard below the search box: the runs whose name or
     a sample ID contains ``q``, in every status, when ``q`` holds a query;
@@ -99,10 +82,12 @@ def dashboard_search(
     tab: str = "",
     ctx: AppContext = Depends(get_ctx),
 ) -> Response:
-    """GET /dashboard/search?q=&tab= — runs whose name or a sample ID contains
-    q, in every status. Read-only. An empty query gives back the tabs, on the
-    one the page shows (``tab``, sent by the box), so the box's refresh after
-    an Archive or Delete keeps it."""
+    """GET /dashboard/search?q=&tab= — the one request the dashboard makes
+    for its list (dashboard.html): runs whose name or a sample ID contains
+    ``q``, in every status, while ``q`` holds a query; else the ``tab`` the
+    person asked for last, which the box sends from the hidden #dashboard-tab.
+    Read-only. A tab click, a finished Archive or Delete and typing all ask
+    here, through the box."""
     return _dashboard_fragment(request, ctx, tab if tab in _VALID_TABS else "draft", q)
 
 

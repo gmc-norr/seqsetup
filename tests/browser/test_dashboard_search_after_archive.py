@@ -171,8 +171,8 @@ def alpha_and_beta(app_ctx):
 def _on_the_ready_tab(page, base_url):
     page.goto(f"{base_url}/")
     page.wait_for_load_state("networkidle")
-    with page.expect_response(lambda r: "/dashboard/tab/ready" in r.url and r.status == 200):
-        page.locator('#dashboard button[hx-get="/dashboard/tab/ready"]').click()
+    with page.expect_response(lambda r: "/dashboard/search" in r.url and r.status == 200):
+        page.get_by_role("button", name=re.compile(r"^Ready\b")).click()
 
 
 def _until(page, done, what):

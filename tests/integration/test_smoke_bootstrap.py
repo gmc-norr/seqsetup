@@ -105,10 +105,11 @@ def test_dashboard_renders(logged_in_client):
 
 
 def test_dashboard_tab_swap_returns_fragment(logged_in_client):
-    """GET /dashboard/tab/ready with HX-Request returns a block fragment,
-    not the full app shell."""
+    """GET /dashboard/search?tab=ready (what a tab click has the box ask)
+    with HX-Request returns a block fragment, not the full app shell."""
     response = logged_in_client.get(
-        "/dashboard/tab/ready",
+        "/dashboard/search",
+        params={"tab": "ready"},
         headers={"HX-Request": "true"},
     )
     assert response.status_code == 200

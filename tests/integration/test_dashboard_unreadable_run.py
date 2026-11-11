@@ -135,7 +135,7 @@ class TestDashboardSurvivesAnUnreadableRun:
         _app, ctx, db = fresh_app
         _bad_and_good(ctx, db)
 
-        response = logged_in_client.get("/dashboard/tab/draft")
+        response = logged_in_client.get("/dashboard/search", params={"tab": "draft"})
 
         assert response.status_code == 200
         assert f'id="run-item-{GOOD_ID}"' in response.text
@@ -186,7 +186,7 @@ class TestUnreadableRunIsRecordedNotHidden:
         _bad_and_good(ctx, db)
         before = copy.deepcopy(_raw(db))
 
-        for path, params in (("/", None), ("/dashboard/tab/draft", None),
+        for path, params in (("/", None), ("/dashboard/search", {"tab": "draft"}),
                              ("/dashboard/search", {"q": "run"})):
             assert logged_in_client.get(path, params=params).status_code == 200
 

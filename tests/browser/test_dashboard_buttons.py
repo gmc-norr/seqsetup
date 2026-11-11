@@ -4,6 +4,8 @@ A global `button` rule made Duplicate/Archive larger than the Edit link
 beside them, and Archive (a routine step) was the one orange button.
 """
 
+import re
+
 import pytest
 
 _BOXES = """row => Array.from(row.querySelectorAll('a, button')).map(el => ({
@@ -16,7 +18,7 @@ _BOXES = """row => Array.from(row.querySelectorAll('a, button')).map(el => ({
 def _row_controls(page, base_url, tab, run_id):
     page.goto(f"{base_url}/")
     page.wait_for_load_state("networkidle")
-    page.click(f"button[hx-get='/dashboard/tab/{tab}']")
+    page.get_by_role("button", name=re.compile(rf"^{tab}\b", re.IGNORECASE)).click()
     row = page.locator(f"#run-item-{run_id}")
     row.wait_for()
     return {c["text"]: c for c in row.evaluate(_BOXES) if c["text"]}

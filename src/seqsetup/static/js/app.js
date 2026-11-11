@@ -1228,11 +1228,29 @@ document.body.addEventListener('htmx:beforeSend', function(event) {
     });
 });
 
+// The dashboard's list has one sender, the search box (dashboard.html), and
+// one memory of what it should show: the box and the hidden #dashboard-tab,
+// the tab the person asked for last, both outside the redrawn part. A tab
+// click (data-dashboard-tab) sets that memory and asks the box to refresh;
+// it sends nothing itself. A refresh that read the tab from inside the
+// redrawn part sent the tab last drawn and called off a newer tab click, so
+// the view went back (outside review of ea526e1, finding 1).
+document.body.addEventListener('click', function(event) {
+    const tab = event.target.closest && event.target.closest('[data-dashboard-tab]');
+    if (!tab) return;
+    const asked = document.getElementById('dashboard-tab');
+    const box = document.getElementById('dashboard-search');
+    if (!asked || !box) return;
+    asked.value = tab.getAttribute('data-dashboard-tab');
+    htmx.trigger(box, 'refresh');
+});
+
 // The dashboard's Archive and Delete swap no answer (data-refreshes-dashboard,
 // _dashboard_run_table.html): once one succeeds, the search box asks again
-// for what it shows, taking its turn with the other reads (dashboard.html).
-// Hooked on the request itself, as above: a search's answer may have removed
-// the button by then, and htmx's events on it would reach nothing.
+// for what the box and #dashboard-tab say. Hooked on the request itself, as
+// above: a search's answer may have removed the button by then, and htmx's
+// events on it would reach nothing. The box is always on the page, hidden
+// while there is no readable run (dashboard.html).
 document.body.addEventListener('htmx:beforeSend', function(event) {
     const source = event.detail.elt;
     const xhr = event.detail.xhr;
@@ -1241,7 +1259,6 @@ document.body.addEventListener('htmx:beforeSend', function(event) {
         if (xhr.status < 200 || xhr.status >= 300) return;
         const box = document.getElementById('dashboard-search');
         if (box) htmx.trigger(box, 'refresh');
-        else window.location.reload();
     });
 });
 

@@ -6,7 +6,8 @@ sat above "No ready runs", although search covers every status and the run
 was still there under Archived (outside review 2026-11-06, finding 5). The
 routes answer the search again when sent a query, the tab otherwise; the
 page itself no longer swaps their answer, and has the box ask again once one
-succeeds (outside review of ff4ab48, TestTheListFollowsTheBox).
+succeeds -- the box being the one sender of the list's request
+(TestTheListFollowsTheBox; outside reviews of ff4ab48 and ea526e1).
 """
 
 import re
@@ -18,6 +19,14 @@ from seqsetup.models.sequencing_run import RunStatus
 
 HX = {"Origin": "http://testserver", "HX-Request": "true"}
 SEARCH = "in Draft, Ready or Archived. Clear the search to see the tabs again."
+
+
+def _active_tab(html):
+    """The tab the fragment draws as the current one: its button carries
+    the "border-primary" class (dashboard.html)."""
+    (tab,) = [tag for tag in re.findall(r"<button\b[^>]*data-dashboard-tab=[^>]*>", html)
+              if "border-primary" in tag]
+    return re.search(r'data-dashboard-tab="(\w+)"', tab).group(1)
 
 
 def _make_run(ctx, name, status=RunStatus.DRAFT, samples=0):
@@ -53,7 +62,7 @@ class TestArchive:
 
         assert resp.status_code == 200
         assert SEARCH not in resp.text
-        assert 'hx-get="/dashboard/tab/ready"' in resp.text
+        assert _active_tab(resp.text) == "ready"
 
 
 class TestDelete:
@@ -80,7 +89,7 @@ class TestDelete:
 
         assert resp.status_code == 200
         assert SEARCH not in resp.text
-        assert 'hx-get="/dashboard/tab/draft"' in resp.text
+        assert _active_tab(resp.text) == "draft"
 
 
 class TestTheButtonsHaveTheBoxAskAgain:
@@ -88,8 +97,8 @@ class TestTheButtonsHaveTheBoxAskAgain:
     once one succeeds the box asks again for what it shows (app.js). They
     sent the box at first; the answer is no longer swapped."""
 
-    @pytest.mark.parametrize("page", ["/dashboard/search?q=Findme", "/dashboard/tab/draft",
-                                      "/dashboard/tab/ready"])
+    @pytest.mark.parametrize("page", ["/dashboard/search?q=Findme", "/dashboard/search?tab=draft",
+                                      "/dashboard/search?tab=ready"])
     def test_archive_and_delete_have_the_box_ask_again(self, logged_in_client, fresh_app, page):
         _app, ctx, _db = fresh_app
         ready = _make_run(ctx, "Findme ready", RunStatus.READY, samples=1)
@@ -104,45 +113,65 @@ class TestTheButtonsHaveTheBoxAskAgain:
 
 
 class TestTheListFollowsTheBox:
-    """A search typed while Archive was on its way: both answers replaced
-    #dashboard, and whichever landed second landed on the #dashboard the first
-    had removed, so the box could read the new query above the old query's
-    runs (outside review of a1bc4f6, finding 1). Only the reads replace
-    #dashboard now -- the search box and the tabs -- and they take turns
-    through #dashboard-area, which no answer replaces: the newest calls off
-    the one on its way. Each sends the box and the tab it shows. Archive and
-    Delete take no turn and swap nothing, so a click is never dropped and a
-    No to their question touches nothing (outside review of ff4ab48, findings
-    1 and 2); once one succeeds, the box asks again (app.js)."""
+    """One memory of what the list should show -- the search box and the
+    hidden #dashboard-tab, the tab the person asked for last -- outside the
+    part that is redrawn, and one sender of the list's request: the box.
+    Typing, a tab click (app.js sets the memory and triggers the box) and a
+    finished Archive or Delete (app.js triggers the box) only update the
+    memory and ask for a redraw, and the newest ask calls off the one on its
+    way. Before, four elements each sent their own request and the tab was
+    remembered inside the redrawn part, so a refresh after a change sent the
+    tab last drawn and called off a newer tab click (outside reviews of
+    a1bc4f6, ff4ab48 and ea526e1, 2026-11-06). Archive and Delete swap
+    nothing, so a click is never dropped and a No touches nothing
+    (tests/browser/test_dashboard_view_contract.py holds every order)."""
 
     def _asks(self, client, ctx):
         _make_run(ctx, "A draft")
         _make_run(ctx, "A ready run", RunStatus.READY, samples=1)
         _make_run(ctx, "An archived run", RunStatus.ARCHIVED, samples=1)
         pages = [client.get("/").text]
-        pages += [client.get(f"/dashboard/tab/{tab}").text for tab in ("ready", "archived")]
+        pages += [client.get("/dashboard/search", params={"tab": tab}, headers=HX).text
+                  for tab in ("ready", "archived")]
         return pages, [tag for text in pages
                        for tag in re.findall(r"<(?:input|button)\b[^>]*hx-(?:get|post|delete)=[^>]*>", text)]
 
-    def test_the_reads_take_turns_and_send_what_the_page_shows(self, logged_in_client, fresh_app):
+    def test_the_box_is_the_one_sender_and_the_memory_sits_outside_the_redraw(
+            self, logged_in_client, fresh_app):
         _app, ctx, _db = fresh_app
         pages, asks = self._asks(logged_in_client, ctx)
-        reads = [tag for tag in asks if 'hx-target="#dashboard"' in tag]
+        reads = [tag for tag in asks if "hx-get=" in tag]
 
-        (search,) = {tag for tag in reads if 'id="dashboard-search"' in tag}
-        assert 'hx-sync="#dashboard-area:replace"' in search
+        (search,) = reads
+        assert 'id="dashboard-search"' in search
+        assert 'hx-get="/dashboard/search"' in search
+        assert 'hx-sync="this:replace"' in search
         assert 'hx-trigger="input changed delay:300ms, search, refresh"' in search
         assert 'hx-include="#dashboard-tab"' in search
-        tabs = [tag for tag in reads if tag != search]
+        assert 'hx-target="#dashboard"' in search
+        page = pages[0]
+        memory = '<input type="hidden" id="dashboard-tab" name="tab" value="draft">'
+        assert page.count(memory) == 1
+        assert page.index(memory) < page.index('id="dashboard-search"') < page.index('<div id="dashboard"')
+        for fragment in pages[1:]:
+            assert 'id="dashboard-tab"' not in fragment
+            assert 'id="dashboard-search"' not in fragment
+        tabs = [tag for text in pages for tag in re.findall(r"<button\b[^>]*data-dashboard-tab=[^>]*>", text)]
         assert len(tabs) == 9
         for tag in tabs:
-            assert 'hx-get="/dashboard/tab/' in tag, tag
-            assert 'hx-sync="#dashboard-area:replace"' in tag, tag
-            assert 'hx-include="#dashboard-search"' in tag, tag
-        assert pages[0].count('<div id="dashboard-area">') == 1
-        assert pages[0].index('<div id="dashboard-area">') < pages[0].index('id="dashboard-search"')
-        for page, tab in zip(pages, ("draft", "ready", "archived")):
-            assert page.count(f'<input type="hidden" id="dashboard-tab" name="tab" value="{tab}">') == 1
+            assert "hx-" not in tag, tag
+            assert 'type="button"' in tag, tag
+
+    def test_the_box_is_on_the_page_hidden_while_there_is_no_readable_run(self, logged_in_client, fresh_app):
+        _app, _ctx, _db = fresh_app
+        html = logged_in_client.get("/").text
+        assert 'id="dashboard-search"' in html
+        assert '<div class="dashboard-search" hidden>' in html
+        assert 'id="dashboard-tab"' in html
+
+    def test_the_tab_route_the_tabs_once_asked_is_gone(self, logged_in_client, fresh_app):
+        """No page asks it, so it is no second way to draw the list."""
+        assert logged_in_client.get("/dashboard/tab/ready", headers=HX).status_code == 404
 
     def test_archive_and_delete_take_no_turn_and_swap_nothing(self, logged_in_client, fresh_app):
         _app, ctx, _db = fresh_app
@@ -167,15 +196,15 @@ class TestTheListFollowsTheBox:
 
         assert ready.status_code == bogus.status_code == plain.status_code == 200
         assert SEARCH not in ready.text and "Plain" in ready.text
-        assert 'value="ready"' in ready.text
-        assert 'value="draft"' in bogus.text and "Plain" not in bogus.text
+        assert _active_tab(ready.text) == "ready"
+        assert _active_tab(bogus.text) == "draft" and "Plain" not in bogus.text
         assert SEARCH in plain.text and "Plain" in plain.text
 
     def test_a_tab_asked_with_a_search_answers_the_search(self, logged_in_client, fresh_app):
         _app, ctx, _db = fresh_app
         run_id = _make_run(ctx, "Findme", RunStatus.READY, samples=1)
 
-        resp = logged_in_client.get("/dashboard/tab/draft", params={"q": "Findme"}, headers=HX)
+        resp = logged_in_client.get("/dashboard/search", params={"q": "Findme", "tab": "draft"}, headers=HX)
 
         assert resp.status_code == 200
         assert SEARCH in resp.text
@@ -186,7 +215,7 @@ class TestTheListFollowsTheBox:
         _app, ctx, _db = fresh_app
         _make_run(ctx, "Plain", RunStatus.READY, samples=1)
 
-        resp = logged_in_client.get("/dashboard/tab/ready", params=params, headers=HX)
+        resp = logged_in_client.get("/dashboard/search", params={"tab": "ready", **params}, headers=HX)
 
         assert resp.status_code == 200
         assert SEARCH not in resp.text
