@@ -60,9 +60,9 @@ def test_toast_alpine_component_reacts_to_event(logged_in_page, base_url):
 
 @pytest.mark.browser
 def test_htmx_swap_round_trips_via_dashboard_tab(logged_in_page, base_url):
-    """Click a dashboard tab — a real hx-get swap that exists today
-    (existing route ``GET /dashboard/tab/{tab}`` returns the tab
-    fragment, swapped into ``#dashboard``).
+    """Click a dashboard tab — a real hx-get swap that exists today: the
+    click has the search box ask ``GET /dashboard/search?tab=`` and the
+    answer is swapped into ``#dashboard`` (dashboard.html).
 
     This test proves HTMX is wired and a real swap works end-to-end.
     Doesn't require any data to be present — the dashboard renders
@@ -72,7 +72,7 @@ def test_htmx_swap_round_trips_via_dashboard_tab(logged_in_page, base_url):
     page.wait_for_load_state("networkidle")
 
     # Capture the network request HTMX will make.
-    with page.expect_response(lambda r: "/dashboard/tab/" in r.url) as response_info:
+    with page.expect_response(lambda r: "/dashboard/search" in r.url) as response_info:
         # Click the "Ready" tab. Selector should match the tab button
         # in the Tailwind-styled dashboard — adjust after Phase 2.2.
         page.click('button:has-text("Ready")')

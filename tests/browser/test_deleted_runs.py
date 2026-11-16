@@ -3,6 +3,8 @@ its change history, on Admin → Deleted runs (spec 2026-09-28 group 2a, F16).""
 
 from datetime import datetime
 
+import re
+
 import pytest
 from playwright.sync_api import expect
 
@@ -44,7 +46,7 @@ def test_admin_deletes_an_archived_run_and_finds_it(logged_in_page, base_url, ar
     page = logged_in_page
     page.goto(f"{base_url}/")
     page.wait_for_load_state("networkidle")
-    page.click("button[hx-get='/dashboard/tab/archived']")
+    page.get_by_role("button", name=re.compile(r"^Archived\b")).click()
     row = page.locator(f"#run-item-{archived_run_id}")
     row.wait_for()
     dialogs = []

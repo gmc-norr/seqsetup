@@ -105,10 +105,11 @@ def test_dashboard_renders(logged_in_client):
 
 
 def test_dashboard_tab_swap_returns_fragment(logged_in_client):
-    """GET /dashboard/tab/ready with HX-Request returns a block fragment,
-    not the full app shell."""
+    """GET /dashboard/search?tab=ready (what a tab click has the box ask)
+    with HX-Request returns a block fragment, not the full app shell."""
     response = logged_in_client.get(
-        "/dashboard/tab/ready",
+        "/dashboard/search",
+        params={"tab": "ready"},
         headers={"HX-Request": "true"},
     )
     assert response.status_code == 200
@@ -415,13 +416,6 @@ def test_validation_tab_swap_endpoint_removed(logged_in_client):
         "/runs/some-id/validation/tab/issues",
     )
     # Either 404 (no route) or some other non-200 — the key is "no HTMX swap path".
-    assert response.status_code in (404, 405)
-
-
-def test_validation_heatmap_endpoint_removed(logged_in_client):
-    """Old GET /runs/{id}/validation/heatmap (single-lane FT fragment) is gone.
-    Alpine pre-renders all three index types into the page; no HTMX needed."""
-    response = logged_in_client.get("/runs/some-id/validation/heatmap")
     assert response.status_code in (404, 405)
 
 

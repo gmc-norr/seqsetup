@@ -31,7 +31,7 @@ def _make_run(ctx, status=RunStatus.DRAFT, samples=0, was_ready=False):
 
 
 def _tab(client, tab):
-    resp = client.get(f"/dashboard/tab/{tab}", headers=HX)
+    resp = client.get("/dashboard/search", params={"tab": tab}, headers=HX)
     assert resp.status_code == 200
     return resp.text
 
@@ -138,5 +138,5 @@ class TestDeleteRunRoute:
         run_id = _make_run(ctx, status, samples=0 if status == RunStatus.DRAFT else 1)
         resp = logged_in_client.delete(f"/runs/{run_id}", headers=HX)
         # The active tab's button carries the "border-primary" class.
-        button = resp.text.split(f'hx-get="/dashboard/tab/{tab}"')[0].rsplit("<button", 1)[1]
+        button = resp.text.split(f'data-dashboard-tab="{tab}"')[0].rsplit("<button", 1)[1]
         assert "border-primary" in button

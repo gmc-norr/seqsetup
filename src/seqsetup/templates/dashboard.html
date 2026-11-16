@@ -3,20 +3,35 @@
 {% set active_route = "/" %}
 
 {% block content %}
-{% if runs %}
-{# Search sits outside #dashboard so typing is never interrupted by a swap.
-   hx-sync replace: only the latest query's answer is shown. #}
-<div class="dashboard-search">
+{# One memory of what the list should show, and one sender of its request.
+   The memory is the search box (q) and the hidden #dashboard-tab -- the tab
+   the person asked for last -- both here, outside the part that is redrawn.
+   The sender is the box: typing asks; a tab click sets #dashboard-tab and
+   asks (app.js, data-dashboard-tab); a finished Archive or Delete asks
+   (app.js, data-refreshes-dashboard, _dashboard_run_table.html). The newest
+   ask calls off the one on its way ("this:replace"), so once nothing is on
+   its way the list shows what the box says, or the tab asked for last.
+   Before, four elements each sent their own request, and the tab was
+   remembered inside the redrawn part: a refresh after a change sent the tab
+   last drawn and called off a newer tab click, so the view went back
+   (outside reviews of a1bc4f6, ff4ab48 and ea526e1, 2026-11-06). The box is
+   always here, hidden while there is no readable run, so the sender exists
+   even then. Archive and Delete swap nothing: a click waiting its turn was
+   dropped when a search's answer removed its button, and htmx calls off the
+   answer on its way before it asks a button's question, so a No lost the
+   answer before it (ff4ab48, findings 1 and 2). #}
+<input type="hidden" id="dashboard-tab" name="tab" value="{{ active_tab }}">
+<div class="dashboard-search"{% if not runs %} hidden{% endif %}>
     <label for="dashboard-search" class="sr-only">Search runs</label>
     <input type="search" id="dashboard-search" name="q" class="dashboard-search-input"
            placeholder="Search by run name or sample ID" autocomplete="off"
            hx-get="/dashboard/search"
-           hx-trigger="input changed delay:300ms, search"
+           hx-trigger="input changed delay:300ms, search, refresh"
            hx-sync="this:replace"
+           hx-include="#dashboard-tab"
            hx-target="#dashboard"
            hx-swap="outerHTML">
 </div>
-{% endif %}
 {# Block boundary for HTMX swap fragments. The whole #dashboard wrapper
    lives inside this block, so block_name="dashboard_content" renders
    exactly what hx-target="#dashboard" hx-swap="outerHTML" replaces. #}
@@ -62,12 +77,12 @@
         | list %}
 <div id="dashboard" class="space-y-4">
     {% include "_dashboard_unreadable.html" %}
+    {# The tabs ask for nothing themselves: app.js sets #dashboard-tab to
+       data-dashboard-tab and has the box ask (see the top of this file). #}
     <div class="flex gap-2 border-b">
         {% for key, label in [('draft', 'Draft'), ('ready', 'Ready'), ('archived', 'Archived')] %}
-        <button class="px-4 py-2 -mb-px border-b-2 {% if key == active_tab %}border-primary font-semibold text-primary{% else %}border-transparent text-slate-600 hover:text-slate-900{% endif %}"
-                hx-get="/dashboard/tab/{{ key }}"
-                hx-target="#dashboard"
-                hx-swap="outerHTML">
+        <button type="button" class="px-4 py-2 -mb-px border-b-2 {% if key == active_tab %}border-primary font-semibold text-primary{% else %}border-transparent text-slate-600 hover:text-slate-900{% endif %}"
+                data-dashboard-tab="{{ key }}">
             {{ label }} <span class="badge badge--neutral">{{ counts[key] }}</span>
         </button>
         {% endfor %}

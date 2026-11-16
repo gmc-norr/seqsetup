@@ -168,7 +168,7 @@ class TestEveryWayToArchiveAsksTheSameQuestion:
 
         # The row with the Archive button is on the Ready tab, not the
         # dashboard's default one.
-        page = logged_in_client.get("/dashboard/tab/ready").text
+        page = logged_in_client.get("/dashboard/search", params={"tab": "ready"}).text
         at = page.index("/runs/rdy/archive")
         tag = page[page.rindex("<button", 0, at):page.index(">", at)]
 
@@ -183,7 +183,7 @@ class TestEveryWayToArchiveAsksTheSameQuestion:
 
         # The row with the Archive button is on the Ready tab, not the
         # dashboard's default one.
-        page = logged_in_client.get("/dashboard/tab/ready").text
+        page = logged_in_client.get("/dashboard/search", params={"tab": "ready"}).text
         at = page.index("/runs/rdy/archive")
         tag = page[page.rindex("<button", 0, at):page.index(">", at)]
 

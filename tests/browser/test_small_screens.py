@@ -17,6 +17,29 @@ def _no_sideways_page_scroll(page):
     return page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 
+# What sticks out past #main's right edge, outside a box that scrolls on
+# its own (the sample table's): #main itself scrolled sideways while the page
+# did not, so the check above passed (outside review 2026-11-06, finding 4).
+_STICKING_OUT = """() => {
+    const main = document.querySelector('#main');
+    const edge = main.getBoundingClientRect().right - parseFloat(getComputedStyle(main).paddingRight) + 1;
+    const scrollsAlone = (el) => {
+        for (let p = el.parentElement; p && p !== main; p = p.parentElement) {
+            const ox = getComputedStyle(p).overflowX;
+            if (ox === 'auto' || ox === 'scroll' || ox === 'hidden') return true;
+        }
+        return false;
+    };
+    const out = [];
+    for (const el of main.querySelectorAll('*')) {
+        const box = el.getBoundingClientRect();
+        if (!box.width || box.right <= edge || scrollsAlone(el)) continue;
+        out.push(`${el.tagName.toLowerCase()}#${el.id}.${[...el.classList].join('.')} ${Math.round(box.right - edge)}px`);
+    }
+    return {scrolls: main.scrollWidth > main.clientWidth, out: out.slice(0, 15)};
+}"""
+
+
 @pytest.mark.browser
 def test_phone_sidebar_sits_above_page(logged_in_page, base_url):
     page = logged_in_page
@@ -46,6 +69,22 @@ def test_phone_run_page_boxes_stack(logged_in_page, base_url, seeded_ids):
     section, validate = _box(page, "#sample-section"), _box(page, "#validate-panel")
     assert validate["y"] >= section["y"] + section["height"] - 1
     assert _no_sideways_page_scroll(page)
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("width", [390, 320])
+def test_phone_run_page_keeps_inside_the_screen(logged_in_page, base_url, seeded_ids, width):
+    """Only the sample table scrolls sideways: the panels, hints and Check
+    messages wrap to the screen."""
+    page = logged_in_page
+    page.set_viewport_size({"width": width, "height": 844})
+    page.goto(f"{base_url}/runs/{seeded_ids['screenshot_draft_run_id']}")
+    page.wait_for_load_state("networkidle")
+    page.click("text=Edit indexes")
+    page.wait_for_load_state("networkidle")
+
+    found = page.evaluate(_STICKING_OUT)
+    assert found == {"scrolls": False, "out": []}
 
 
 @pytest.mark.browser

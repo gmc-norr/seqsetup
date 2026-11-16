@@ -111,7 +111,7 @@ class TestTheListingsShowTheSameThing:
         expected = [run.id for run in
                     sorted((r for r in runs if r.status.value == tab),
                            key=lambda r: r.updated_at, reverse=True)]
-        html = logged_in_client.get(f"/dashboard/tab/{tab}").text
+        html = logged_in_client.get(f"/dashboard/search?tab={tab}").text
         assert _order(html) == expected
 
     def test_the_tab_counts_are_the_same(self, seeded, logged_in_client):
@@ -226,7 +226,7 @@ class TestNoListingCanErase:
         _app, ctx, db = seeded
         before = self._stored(db)
         headers = _bearer(ctx)
-        for url in ("/", "/dashboard/tab/ready", "/dashboard/tab/archived",
+        for url in ("/", "/dashboard/search?tab=ready", "/dashboard/search?tab=archived",
                     "/dashboard/search?q=Run", "/served-runs",
                     "/served-runs?status=archived"):
             assert logged_in_client.get(url).status_code == 200, url
@@ -256,7 +256,7 @@ class TestWhatTheSummaryCanAndCannotSee:
     def test_a_run_whose_samples_do_not_read_is_listed_now(self, seeded, logged_in_client):
         _app, _ctx, db = seeded
         self._break_samples(db, "run-003")
-        html = logged_in_client.get("/dashboard/tab/ready").text
+        html = logged_in_client.get("/dashboard/search?tab=ready").text
         assert "run-003" in _order(html)
 
     def test_and_opening_it_still_fails(self, seeded, logged_in_client):
@@ -321,8 +321,8 @@ class TestNoRouteLoadsWholeRuns:
         monkeypatch.setattr("seqsetup.repositories.run_repo.RunRepository.list_all", refuse)
 
     @pytest.mark.parametrize("url", [
-        "/", "/dashboard/tab/draft", "/dashboard/tab/ready", "/dashboard/tab/archived",
-        "/dashboard/search?q=Run", "/dashboard/search?q=PAT004",
+        "/", "/dashboard/search?tab=draft", "/dashboard/search?tab=ready",
+        "/dashboard/search?tab=archived", "/dashboard/search?q=Run", "/dashboard/search?q=PAT004",
         "/served-runs", "/served-runs?status=archived",
     ])
     def test_the_page_is_built_from_listing_rows(self, seeded, logged_in_client,
@@ -363,7 +363,7 @@ class TestADocumentNoListingCanRead:
         db.runs.update_one({"_id": "run-003"}, {"$set": self.BROKEN[request.param]})
         return "run-003"
 
-    @pytest.mark.parametrize("url", ["/", "/dashboard/tab/ready", "/dashboard/tab/draft",
+    @pytest.mark.parametrize("url", ["/", "/dashboard/search?tab=ready", "/dashboard/search?tab=draft",
                                      "/dashboard/search?q=Run"])
     def test_the_page_still_answers_and_names_it(self, broken, logged_in_client, url):
         response = logged_in_client.get(url)
@@ -405,7 +405,7 @@ class TestADocumentNoListingCanRead:
     def test_nothing_was_written(self, broken, seeded, logged_in_client):
         _app, _ctx, db = seeded
         before = {doc["_id"]: bson.encode(doc) for doc in db.runs.find()}
-        for url in ("/", "/dashboard/tab/ready", "/dashboard/search?q=Run"):
+        for url in ("/", "/dashboard/search?tab=ready", "/dashboard/search?q=Run"):
             assert logged_in_client.get(url).status_code == 200
         assert {doc["_id"]: bson.encode(doc) for doc in db.runs.find()} == before
 

@@ -63,7 +63,7 @@
         <summary class="more-section-summary">More: Save as template · Change history</summary>
         <div class="more-section-content">
             <h3 class="more-section-heading">Save as template</h3>
-            <form method="post" action="/runs/{{ run.id }}/save-as-template" class="flex gap-2 items-center">
+            <form method="post" action="/runs/{{ run.id }}/save-as-template" class="flex flex-wrap gap-2 items-center">
                 <label for="template-name" class="sr-only">Template name</label>
                 <input type="text" id="template-name" name="name" placeholder="Template name"
                        class="template-name-input border rounded px-2 py-1 text-sm" required maxlength="256">

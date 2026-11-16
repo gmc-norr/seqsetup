@@ -42,7 +42,10 @@
                 {% if issue_count > 0 %}Issues ({{ issue_count }}){% else %}Issues{% endif %}
             </button>
 
-            {% if has_matrices %}
+            {# A run whose every lane is over the cap has no heatmap, but the tab
+               opens to name each lane and say why (outside review of a1bc4f6,
+               finding 4). #}
+            {% if has_matrices or lanes_not_drawn %}
             <button type="button"
                     class="px-4 py-2 -mb-px border-b-2"
                     :class="activeTab === 'heatmaps' ? 'border-primary font-semibold text-primary' : 'border-transparent text-slate-600 hover:text-slate-900'"

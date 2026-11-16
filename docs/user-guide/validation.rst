@@ -201,13 +201,16 @@ one, and which samples, before assuming a run is otherwise ready.
 Index distance heatmaps
 -------------------------
 
-The **Heatmaps** tab shows, for each lane, the pairwise Hamming distance
+The **Heatmaps** tab shows, for a lane, the pairwise Hamming distance
 between every pair of samples' indexes -- lower numbers (closer to red)
 mean a higher risk that a sequencing error could make one sample's index
-misread as another's. Separate views are available for i7 only, i5 only,
-and the two combined. The combined view adds the two distances; whether a
+misread as another's. It shows one lane and one view at a time, loaded
+when you open the tab: the **i7**, **i5** and **i7+i5** buttons pick the
+view, and when more than one lane has a heatmap, a button for each lane
+picks the lane. The combined view adds the two distances; whether a
 pair collides depends on each index on its own (see `Errors and
-warnings`_).
+warnings`_). If the table does not load, the tab says so and offers
+**Try again**; opening the tab again asks again too.
 
 .. figure:: /_static/screenshots/check/heatmaps.png
    :alt: The Heatmaps tab, with the i7/i5/combined selector and the colour legend around a 5-sample lane table, outlined, whose cells run from dark red for the closest pair to near-white for the farthest; each sample's row against itself is a plain dash, not colour-coded.
@@ -216,7 +219,11 @@ warnings`_).
    riskier pairs.
 
 This tab is only available once a lane has more than one indexed sample --
-there is nothing to compare a single index against.
+there is nothing to compare a single index against. A lane with more than
+200 indexed samples has no heatmap, as it would be too large to read; the
+tab says so for that lane, and the collision checks still run on it as on
+every other. The tab opens even when every lane is that large, so you can
+read why.
 
 Color balance
 --------------

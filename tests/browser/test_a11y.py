@@ -7,7 +7,9 @@ which runs through CDP and is NOT subject to page CSP. The app's CSP is
 CDP-side evaluation is exempt.
 
 Phase 4.2 gate (Task 4.2):
-  - Zero serious/critical axe violations on dashboard, run-editor, and validation.
+  - Zero serious/critical axe violations on dashboard, run-editor, and validation,
+    and on the run setup page and a user row opened for editing, whose boxes
+    once had no names (outside review 2026-11-06, finding 3).
   - Contrast matrix: all §4.4 foreground/background pairs meet their WCAG target.
   - Focus rings: button, input, and index chip each get a non-empty box-shadow
     on :focus-visible.
@@ -16,6 +18,8 @@ Phase 4.2 gate (Task 4.2):
 import math
 import pytest
 from pathlib import Path
+
+from playwright.sync_api import expect
 
 AXE = (Path(__file__).parent / "vendor" / "axe.min.js").read_text()
 
@@ -70,6 +74,42 @@ def test_axe_validation(logged_in_page, base_url, seeded_ids):
     page = logged_in_page
     page.goto(base_url + f"/runs/{seeded_ids['collision_run_id']}/validation")
     _assert_zero(page, "validation")
+
+
+@pytest.mark.browser
+def test_axe_validation_heatmaps(logged_in_page, base_url, seeded_ids):
+    """The Heatmaps tab once its table has loaded: the table and its kind
+    buttons come from the server when the tab opens."""
+    page = logged_in_page
+    page.goto(base_url + f"/runs/{seeded_ids['collision_run_id']}/validation")
+    page.get_by_role("button", name="Heatmaps").click()
+    expect(page.locator("#heatmap-view .heatmap-table")).to_have_count(1)
+    _assert_zero(page, "validation heatmaps")
+
+
+@pytest.mark.browser
+def test_axe_run_setup(logged_in_page, base_url, mutable_run_id):
+    """Run setup must have zero serious/critical axe violations, and each
+    label must name its box."""
+    page = logged_in_page
+    page.goto(base_url + f"/runs/{mutable_run_id}")
+    page.click("text=Edit setup")
+    page.wait_for_url("**/runs/new/step/1?run_id=*")
+    _assert_zero(page, "run-setup")
+    expect(page.get_by_label("Flowcell", exact=True)).to_have_attribute("id", "flowcell-select")
+    expect(page.get_by_label("Reagent Kit (cycles)", exact=True)).to_have_attribute(
+        "id", "reagent-kit-select")
+
+
+@pytest.mark.browser
+def test_axe_users_with_a_row_open(logged_in_page, base_url):
+    """Admin > Users with a row opened for editing: its boxes appear only then."""
+    page = logged_in_page
+    page.goto(base_url + "/admin/users")
+    row = page.locator("tr[id^='user-row-']").first
+    row.get_by_role("button", name="Edit").click()
+    expect(row.locator("input[name=display_name]")).to_be_visible()
+    _assert_zero(page, "users, a row open")
 
 
 # ---------------------------------------------------------------------------

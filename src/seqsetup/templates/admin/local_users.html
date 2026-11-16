@@ -90,6 +90,7 @@
                             <span x-show="!editing">{{ user.display_name }}</span>
                             <input x-show="editing" x-cloak
                                    type="text" name="display_name"
+                                   aria-label="Display name for {{ user.username }}"
                                    value="{{ user.display_name }}" required
                                    class="w-full border rounded px-2 py-1"
                                    form="edit-form-{{ user.username }}">
@@ -98,6 +99,7 @@
                             <span x-show="!editing">{{ user.email or "—" }}</span>
                             <input x-show="editing" x-cloak
                                    type="email" name="email"
+                                   aria-label="Email for {{ user.username }}"
                                    value="{{ user.email or '' }}"
                                    class="w-full border rounded px-2 py-1"
                                    form="edit-form-{{ user.username }}">
@@ -106,6 +108,7 @@
                             <span x-show="!editing">{{ "Admin" if user.role.value == "admin" else "Standard" }}</span>
                             <select x-show="editing" x-cloak
                                     name="role"
+                                    aria-label="Role for {{ user.username }}"
                                     class="w-full border rounded px-2 py-1"
                                     form="edit-form-{{ user.username }}">
                                 <option value="standard" {% if user.role.value == "standard" %}selected{% endif %}>Standard</option>
@@ -116,6 +119,7 @@
                             <span x-show="!editing">{{ user.created_at | localtime if user.created_at else "—" }}</span>
                             <input x-show="editing" x-cloak
                                    type="password" name="password"
+                                   aria-label="New password for {{ user.username }}"
                                    placeholder="Leave blank to keep"
                                    class="w-full border rounded px-2 py-1"
                                    form="edit-form-{{ user.username }}">

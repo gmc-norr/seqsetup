@@ -62,7 +62,7 @@ class TestDashboardSearch:
         _app, ctx, _db = fresh_app
         _run(ctx, "qs-tabs", "Tabs run")
         html = _search(logged_in_client, "  ")
-        assert 'hx-get="/dashboard/tab/ready"' in html
+        assert 'data-dashboard-tab="ready"' in html
         assert "No runs match" not in html
 
     def test_query_is_escaped(self, logged_in_client, fresh_app):

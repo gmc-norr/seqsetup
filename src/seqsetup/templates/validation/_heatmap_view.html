@@ -1,0 +1,70 @@
+{#
+   One lane's index-distance table of one kind, with a button for each kind
+   and, when more than one lane has a heatmap, for each lane. The Heatmaps
+   tab asks for it when first shown (GET /runs/{id}/validation/heatmap) and
+   each button asks for its own, swapped in place of this one: the page
+   holds no table, as every lane's three once made it tens of MB (outside
+   review 2026-11-06, finding 2). Each ask takes its turn through
+   #heatmaps-tab, so the last click wins (see _heatmaps_tab.html).
+
+   Inputs:
+     run_id: str
+     lanes:  list[dict] — each lane with a heatmap: {lane: int, count: int}
+     kind:   str — 'i7', 'i5' or 'combined'
+     kinds:  list[(str, str)] — each kind and its button's label
+     lane:   dict — lane: int, names: list[str] (cut for the header),
+             full_names: list[str], cells: list[list[dict]] ({content, class, title})
+#}
+<div id="heatmap-view">
+    <div class="global-heatmap-controls">
+        <span class="heatmap-type-label">Show distances for: </span>
+        {% for key, label in kinds %}
+        <button type="button"
+                class="heatmap-toggle{% if key == kind %} active{% endif %}"
+                aria-pressed="{{ 'true' if key == kind else 'false' }}"
+                hx-get="/runs/{{ run_id }}/validation/heatmap?lane={{ lane.lane }}&amp;kind={{ key }}"
+                hx-target="#heatmap-view"
+                hx-swap="outerHTML"
+                hx-sync="#heatmaps-tab:replace">{{ label }}</button>
+        {% endfor %}
+    </div>
+    {% if lanes|length > 1 %}
+    <div class="global-heatmap-controls">
+        <span class="heatmap-type-label">Lane: </span>
+        {% for entry in lanes %}
+        <button type="button"
+                class="heatmap-toggle{% if entry.lane == lane.lane %} active{% endif %}"
+                aria-pressed="{{ 'true' if entry.lane == lane.lane else 'false' }}"
+                hx-get="/runs/{{ run_id }}/validation/heatmap?lane={{ entry.lane }}&amp;kind={{ kind }}"
+                hx-target="#heatmap-view"
+                hx-swap="outerHTML"
+                hx-sync="#heatmaps-tab:replace">Lane {{ entry.lane }} ({{ entry.count }} samples)</button>
+        {% endfor %}
+    </div>
+    {% endif %}
+    <p class="heatmap-description">Lower values (red) indicate potential collision risk.</p>
+    <div class="lane-heatmaps">
+        <div class="lane-heatmap-simple">
+            <h4 class="lane-header">Lane {{ lane.lane }}</h4>
+            <span class="lane-sample-count">({{ lane.names|length }} samples)</span>
+            <div class="table-scroll">
+            <table class="heatmap-table">
+                <tr class="heatmap-header-row">
+                    <th class="heatmap-corner"></th>
+                    {% for i in range(lane.names|length) %}
+                    <th class="heatmap-header" scope="col" title="{{ lane.full_names[i] }}">{{ lane.names[i] }}</th>
+                    {% endfor %}
+                </tr>
+                {% for i in range(lane.names|length) %}
+                <tr>
+                    <th class="heatmap-row-header" scope="row" title="{{ lane.full_names[i] }}">{{ lane.names[i] }}</th>
+                    {% for cell in lane.cells[i] %}
+                    <td class="{{ cell.class }}" title="{{ cell.title }}">{{ cell.content }}</td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </table>
+            </div>
+        </div>
+    </div>
+</div>
