@@ -48,7 +48,7 @@ class RunSummary(BaseModel):
     Sensitive/bulky payloads (samples, pre-generated Sample Sheets, validation
     PDF bytes) are NOT included here — those are behind the explicit per-run
     endpoints. A token-holder enumerating runs should not bulk-dump finalized
-    clinical content in a single call.
+    run content in a single call.
     """
 
     id: str = Field(..., description="Run identifier (UUID).")
