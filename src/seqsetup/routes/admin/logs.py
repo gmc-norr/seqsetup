@@ -30,6 +30,10 @@ router = APIRouter(
 )
 
 
+# Lines Admin > Logs lists, newest first.
+_LISTED = 200
+
+
 @router.get("/admin/logs", response_class=HTMLResponse)
 def admin_logs(
     request: Request,
@@ -50,11 +54,15 @@ def admin_logs(
     level_param = sanitize_string(level or "", 16) or None
     search_param = sanitize_string(search or "", 256) or None
 
-    entries = get_captured_logs(level=level_param, search=search_param, limit=200)
+    # The page lists the newest _LISTED; one more is asked for so it can say
+    # when it left older ones out (review 2026-10-28, ops-docs).
+    entries = get_captured_logs(level=level_param, search=search_param, limit=_LISTED + 1)
     stats = get_log_stats()
 
     ctx_dict = {
-        "entries": entries,
+        "entries": entries[:_LISTED],
+        "listed": _LISTED,
+        "older_not_listed": len(entries) > _LISTED,
         "stats": stats,
         "level_filter": level_param or "",
         "search_filter": search_param or "",

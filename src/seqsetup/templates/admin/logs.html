@@ -83,6 +83,9 @@
             <p class="text-slate-500 text-sm mt-1">Application activity will appear here as it happens.</p>
         </div>
     {% else %}
+        {% if older_not_listed %}
+        <p class="text-sm text-slate-600">Showing the newest {{ listed }} lines{% if level_filter or search_filter %} that match{% endif %}; older ones are not listed.</p>
+        {% endif %}
         <div class="table-scroll">
             <table class="w-full border-collapse text-sm">
                 <thead>
