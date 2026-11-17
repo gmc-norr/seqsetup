@@ -301,6 +301,11 @@ class ScrubbingFilter(logging.Filter):
             return True
         record.msg = scrub_log_message(full)
         record.args = ()
+        # uvicorn's formatter, writing colours, re-renders the line from its
+        # own color_message with record.args, now empty: the start-up line
+        # read "Uvicorn running on %s://%s:%d" (review 2026-10-28, ops-docs).
+        # Without it the scrubbed line is the one written.
+        record.__dict__.pop("color_message", None)
         # And the traceback. logging.Formatter reuses record.exc_text when it
         # is set rather than formatting exc_info again, so scrubbing it here
         # is what every handler downstream then writes. Without this the
