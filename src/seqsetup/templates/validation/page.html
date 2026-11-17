@@ -58,7 +58,7 @@
             </button>
             {% endif %}
 
-            {% if color_balance_enabled and has_color_balance %}
+            {% if color_balance_enabled and (has_color_balance or color_balance_no_channels) %}
             <button type="button"
                     class="px-4 py-2 -mb-px border-b-2"
                     :class="activeTab === 'colorbalance' ? 'border-primary font-semibold text-primary' : 'border-transparent text-slate-600 hover:text-slate-900'"
