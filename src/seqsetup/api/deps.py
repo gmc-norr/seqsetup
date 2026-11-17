@@ -54,13 +54,15 @@ def make_bearer_auth(ctx: AppContext):
             )
 
         auth_header = request.headers.get("authorization", "")
-        if not auth_header.startswith("Bearer "):
+        # The scheme is case-insensitive (RFC 9110, 11.1): "bearer" was
+        # refused (review 2026-10-28, api).
+        scheme, _, token_str = auth_header.partition(" ")
+        if scheme.lower() != "bearer" or not token_str:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Missing or malformed Authorization header",
                 headers={"WWW-Authenticate": 'Bearer realm="seqsetup"'},
             )
-        token_str = auth_header[7:]
         token = await asyncio.get_running_loop().run_in_executor(
             _TOKEN_CHECKS, _check, token_str, ip)
         if token is None:

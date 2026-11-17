@@ -14,6 +14,9 @@ from ..utils.clock import utcnow
 # Pinned bcrypt work factor. See LocalUser._BCRYPT_ROUNDS — kept in sync.
 _BCRYPT_ROUNDS = 12
 
+# A token name is at most this many characters.
+MAX_TOKEN_NAME = 256
+
 
 @dataclass
 class ApiToken:
@@ -32,6 +35,13 @@ class ApiToken:
     created_at: datetime = field(default_factory=utcnow)
     expires_at: Optional[datetime] = None  # None = never expires
     last_used_at: Optional[datetime] = None  # Set on each successful verify
+
+    def __setattr__(self, name: str, value) -> None:
+        # The model bounds its own name, on construction and on every later
+        # assignment, as the form does (review 2026-10-28, api).
+        if name == "name" and isinstance(value, str):
+            value = value[:MAX_TOKEN_NAME]
+        super().__setattr__(name, value)
 
     def is_expired(self, now: Optional[datetime] = None) -> bool:
         """True if expires_at is set and has passed."""

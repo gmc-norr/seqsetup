@@ -39,17 +39,32 @@ router = APIRouter(
 )
 
 
+
+def _not_negative(value: object) -> object:
+    """Refuse a negative number of days: clamped, it became 0, a token that
+    never expires."""
+    try:
+        if int(value) < 0:
+            raise ValueError("expiry_days may not be negative")
+    except (TypeError, ValueError) as e:
+        if "negative" in str(e):
+            raise
+    return value
+
 class CreateTokenForm(BaseModel):
     """Create-API-token form.
 
     name: CLAMP — strip + truncate to 256. min_length=1 rejects empty
         submissions (the HTML form has `required` which blocks the
         common case; scripted empties get a 422 minimal-error page).
-    expiry_days: CLAMP to [0, 730]. 0 = never expires (discouraged).
+    expiry_days: CLAMP to [0, 730]; a negative number is REFUSED (422), not
+        clamped to 0, which means never expires (review 2026-10-28, api).
+        0 = never expires (discouraged).
         Default 90.
     """
     name: Annotated[str, BeforeValidator(strip_and_truncate(256)), Field(min_length=1)]
-    expiry_days: Annotated[int, BeforeValidator(clamp(0, _MAX_EXPIRY_DAYS))] = _DEFAULT_EXPIRY_DAYS
+    expiry_days: Annotated[int, BeforeValidator(clamp(0, _MAX_EXPIRY_DAYS)),
+                           BeforeValidator(_not_negative)] = _DEFAULT_EXPIRY_DAYS
 
 
 @router.get("/admin/api-tokens", response_class=HTMLResponse)

@@ -90,6 +90,8 @@ Status Meaning
 403    Run is a draft (exports are only available for ready or
        archived runs).
 404    Run not found.
+409    Mark Ready made no v1 sheet for this run; the message says
+       why.
 500    The stored file is missing or damaged.
 503    The synced instrument settings cannot be used; the
        message names the config sync to run.
