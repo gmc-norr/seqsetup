@@ -71,6 +71,27 @@ def check_status_transition(current: RunStatus, target: RunStatus) -> Response |
     return None
 
 
+_ARCHIVE_NEEDS_THE_VERSION = (
+    "This Archive did not say which version of the run its page showed, so nothing "
+    "was archived. Reload the page and archive again.")
+_ARCHIVE_FROM_ANOTHER_VERSION = (
+    "The run changed since this page was loaded, so it was not archived: archiving "
+    "cannot be undone. Reload the page to see the run as it is, then archive it again.")
+
+
+def archive_version_refusal(sent, run) -> Response | None:
+    """The refusal for an Archive that does not carry the stored run's version
+    (``run_version``, the page's own): 400 when it carries none, 409 when it
+    carries another. Archive cannot be undone, and a page loaded before the run
+    went back to Draft, changed and was marked Ready again archived a version
+    its user never saw (review 2026-10-28, lifecycle)."""
+    if not isinstance(sent, str) or not sent:
+        return Response(_ARCHIVE_NEEDS_THE_VERSION, status_code=400)
+    if sent != run.updated_at.isoformat():
+        return Response(_ARCHIVE_FROM_ANOTHER_VERSION, status_code=409)
+    return None
+
+
 def setup_panel_context(run, *, is_editable: bool, oob: bool = False) -> dict:
     """What ``runs/_run_config_panel.html`` needs, in one place.
 

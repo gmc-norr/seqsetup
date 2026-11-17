@@ -383,6 +383,7 @@ class TestReadyToDraftClearsExports:
 
         response = logged_in_client.post(
             f"/runs/{run_id}/status/archived",
+            data={"run_version": run_version(ctx, run_id)},
             headers=_origin(),
         )
         assert response.status_code == 200

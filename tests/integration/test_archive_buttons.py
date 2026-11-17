@@ -11,6 +11,7 @@ The user chose (2026-10-18): no Reset to Draft on an archived run, and Archive
 asks first. The route still refuses ARCHIVED -> DRAFT, whoever asks.
 """
 
+from .conftest import run_version
 import pytest
 
 from seqsetup.models.sample import Sample
@@ -146,7 +147,8 @@ class TestArchiveAsksFirst:
         _app, ctx, db = fresh_app
         _run(ctx, "rdy", RunStatus.READY)
 
-        answer = logged_in_client.post("/runs/rdy/status/archived", headers=ORIGIN)
+        answer = logged_in_client.post("/runs/rdy/status/archived",
+                                       data={"run_version": run_version(ctx, "rdy")}, headers=ORIGIN)
 
         assert answer.status_code == 200, answer.text
         assert db["runs"].find_one({"_id": "rdy"})["status"] == "archived"

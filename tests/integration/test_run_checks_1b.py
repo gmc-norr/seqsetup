@@ -7,7 +7,7 @@ from seqsetup.models.sample import Sample
 from seqsetup.models.sequencing_run import InstrumentPlatform, RunCycles, SequencingRun
 
 from .page_shows import shown_override_cycles, shown_setting
-from .conftest import nothing_stored, seed_profiles
+from .conftest import run_version, nothing_stored, seed_profiles
 from .conftest import hold_edit_lock
 
 
@@ -356,11 +356,13 @@ class TestColorBalanceQuestion:
         assert _answer_lanes(logged_in_client, run_id, lanes_question).status_code == 200
         assert ctx.run_repo.get_by_id(run_id).status.value == "ready"
 
-        resp = logged_in_client.post(f"/runs/{run_id}/status/archived", headers=ORIGIN)
+        resp = logged_in_client.post(f"/runs/{run_id}/status/archived",
+                                     data={"run_version": run_version(ctx, run_id)}, headers=ORIGIN)
 
         assert "HX-Retarget" not in resp.headers and "Mark Ready anyway" not in resp.text
         assert ctx.run_repo.get_by_id(run_id).status.value == "archived"
-        archived = [e for e in _events(ctx, "run.status.changed")
+        # An archive is run.archived from either button (review 2026-10-28).
+        archived = [e for e in _events(ctx, "run.archived")
                     if e.details.get("to_status") == "archived"]
         assert len(archived) == 1
         assert "color_balance_accepted_lanes" not in archived[0].details

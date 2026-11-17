@@ -9,7 +9,7 @@ audited (run.cloned, run.created_from_template); the New Run button wrote no
 row. It now writes run.created.
 """
 
-from .conftest import mark_ready
+from .conftest import run_version, mark_ready
 from .test_export_files_own_records import seed_run
 
 ORIGIN = {"Origin": "http://testserver"}
@@ -28,7 +28,8 @@ class TestArchiveIsOneEvent:
                             ("arch-page", "/runs/{}/status/archived")):
             seed_run(ctx, run_id)
             assert mark_ready(logged_in_client, run_id, ORIGIN).status_code == 200
-            assert logged_in_client.post(url.format(run_id), headers=ORIGIN).status_code == 200
+            assert logged_in_client.post(url.format(run_id), data={"run_version": run_version(ctx, run_id)},
+                                         headers=ORIGIN).status_code == 200
             events = _events(db, run_id)
             assert events.count("run.archived") == 1, (url, events)
             assert events.count("run.status.changed") == 1, (url, events)   # Mark Ready's

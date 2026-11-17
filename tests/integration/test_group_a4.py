@@ -6,7 +6,7 @@ import pytest
 
 from .test_sheet_followups import _SYNC_LOGGER, _Messages, _app_profile_yaml
 from .test_group_a3 import profiles  # noqa: F401 (a fixture: a test A3T, its BCLConvert profile, NovaSeq X)
-from .conftest import hold_edit_lock, nothing_stored, paste_plan, stored_export
+from .conftest import run_version, hold_edit_lock, nothing_stored, paste_plan, stored_export
 
 
 def _test_yaml(version: str, test: str = "WGS") -> str:
@@ -1112,7 +1112,8 @@ class TestTheValidationPageShowsTheTests:
         resp, ready = _mark_ready(logged_in_client, profiles, run_id)
         assert ready, resp.text
         if archived:
-            resp = logged_in_client.post(f"/runs/{run_id}/status/archived", headers=ORIGIN)
+            resp = logged_in_client.post(f"/runs/{run_id}/status/archived",
+                                         data={"run_version": run_version(profiles, run_id)}, headers=ORIGIN)
             assert resp.status_code == 200
         page = html.unescape(logged_in_client.get(f"/runs/{run_id}/validation").text)
         assert f'<p id="validation-tests-live" class="text-sm text-slate-600">{self.LIVE}</p>' in page
@@ -1175,7 +1176,8 @@ class TestTheRunPageSaysItsChecksAreLive:
         resp, ready = _mark_ready(client, ctx, run_id)
         assert ready, resp.text
         if archived:
-            resp = client.post(f"/runs/{run_id}/status/archived", headers=ORIGIN)
+            resp = client.post(f"/runs/{run_id}/status/archived",
+                               data={"run_version": run_version(ctx, run_id)}, headers=ORIGIN)
             assert resp.status_code == 200
         return run_id
 

@@ -67,6 +67,7 @@
             </form>
             <form hx-post="/runs/{{ run.id }}/status/archived" hx-target="#run-status-bar" hx-swap="outerHTML"
                   hx-confirm="Archive this run? An archived run cannot be changed and cannot be returned to Draft. To sequence it again you would have to build a new run.">
+                <input type="hidden" name="run_version" value="{{ run.updated_at.isoformat() }}">
                 <button type="submit" class="btn btn-secondary btn-small">Archive</button>
             </form>
         {% elif status_value == 'archived' %}

@@ -11,7 +11,7 @@ already has downloadable, pre-generated content.
 from .test_smoke_validation import _make_ready_eligible_run
 from seqsetup.services.samplesheet_v1_exporter import SampleSheetV1Exporter
 
-from .conftest import mark_ready, stored_export
+from .conftest import run_version, mark_ready, stored_export
 
 
 def _origin() -> dict:
@@ -25,7 +25,8 @@ def _make_archived_run(logged_in_client, ctx, run_id: str) -> str:
     run_id = _make_ready_eligible_run(ctx, run_id)
     resp = mark_ready(logged_in_client, run_id, _origin())
     assert resp.status_code == 200
-    resp = logged_in_client.post(f"/runs/{run_id}/status/archived", headers=_origin())
+    resp = logged_in_client.post(f"/runs/{run_id}/status/archived",
+                                  data={"run_version": run_version(ctx, run_id)}, headers=_origin())
     assert resp.status_code == 200
     return run_id
 

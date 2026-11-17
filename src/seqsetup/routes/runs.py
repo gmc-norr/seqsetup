@@ -67,7 +67,7 @@ from ..services import edit_locks
 from ..services.edit_locks import EditLockRefused
 from .dependencies import (get_archivable_run, get_ctx, get_editable_run, require_edit_lock,
                            saving_run, submitted_form, wait_for_run_turn)
-from .utils import (check_status_transition, get_username, sanitize_string,
+from .utils import (archive_version_refusal, check_status_transition, get_username, sanitize_string,
                     selected_kit_id, setup_panel_context)
 
 
@@ -796,6 +796,7 @@ def update_status(
     empty_confirmed_at: Annotated[
         Optional[str], Form(alias="lanes_without_samples_confirmed_at")] = None,
     empty_confirmed_lanes: Annotated[Optional[str], Form(alias="lanes_without_samples")] = None,
+    run_version: Annotated[Optional[str], Form()] = None,
 ) -> Response:
     """POST /runs/{run_id}/status/{status} — transition run status.
 
@@ -820,6 +821,9 @@ def update_status(
 
     if err := check_status_transition(run.status, new_status):
         return err
+    if new_status == RunStatus.ARCHIVED and (
+            refusal := archive_version_refusal(run_version, run)):
+        return refusal
     if new_status == RunStatus.READY:
         # Only the person editing the Draft marks it Ready.
         require_edit_lock(run, ctx, request)
