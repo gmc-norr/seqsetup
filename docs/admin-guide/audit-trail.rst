@@ -79,7 +79,10 @@ The event name says what happened. The main groups are:
   ``run_changed``. See :doc:`deleted-runs`. A Mark Ready's
   ``run.status.changed`` holds ``test_versions``: each test, the version
   text asked, and the exact version and file the Sample Sheet was written
-  with -- kept here after back to Draft clears them from the run.
+  with -- kept here after back to Draft clears them from the run -- and
+  ``exports``: each file it made Ready (``samplesheet_v2`` and the rest),
+  by its record ``id`` and ``sha256``, so the files a run served stay named
+  after back to Draft clears its list of them.
 - **Exports and the API** -- ``export.downloaded``, ``export.viewed`` (a
   run's page under **API Exports**), ``api.run.read``,
   ``api.runs.listed``.

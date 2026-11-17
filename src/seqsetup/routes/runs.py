@@ -1298,6 +1298,12 @@ def update_status(
         # The exact test versions, kept after READY→DRAFT clears the run's
         # copy (spec 2026-10-07 group A4, §3).
         **({"test_versions": run.test_versions_used} if new_status == RunStatus.READY else {}),
+        # The files it made Ready, by record id and SHA-256: Return to Draft
+        # clears the manifest, and nothing permanent then said which records
+        # the run served (review 2026-10-28, lifecycle).
+        **({"exports": {kind: {"id": entry["id"], "sha256": entry["sha256"]}
+                        for kind, entry in run.exports.items()}}
+           if new_status == RunStatus.READY else {}),
     )
 
     test_profiles = offered_tests(ctx.test_profile_repo.list_all())
