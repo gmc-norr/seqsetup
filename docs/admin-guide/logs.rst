@@ -17,7 +17,10 @@ prints. If your deployment already configures Python logging of its own (a
 file or syslog handler on the root logger, set up before SeqSetup starts),
 SeqSetup leaves standard error alone and your own handler receives these
 lines instead, so no line is written twice. A ``DEBUG`` line, if your
-deployment asks for one, is on this page only.
+deployment asks for one, is on this page only. In that copy every line of
+one entry after its first -- a traceback, or a line break a request carried
+in -- is indented by four spaces, so a line that begins at the left edge was
+always begun by SeqSetup, never by text a client sent.
 
 .. note::
    This page shows SeqSetup's **warnings and errors** -- a rejected request,
