@@ -132,15 +132,18 @@ def revoke_api_token(
     """
     repo = ctx.api_token_repo
     token = repo.get_by_id(token_id)
-    token_name = token.name if token else "Unknown"
-    repo.delete(token_id)
-
-    audit(
-        "api_token.revoked",
-        actor=get_username(request),
-        target=token_id,
-        token_name=token_name,
-    )
+    # A second Revoke (two admins, or a page loaded before) said "Token
+    # 'Unknown' revoked" and audited a revoke of nothing (review 2026-10-28).
+    if token is not None and repo.delete(token_id):
+        message = f"Token '{token.name}' revoked"
+        audit(
+            "api_token.revoked",
+            actor=get_username(request),
+            target=token_id,
+            token_name=token.name,
+        )
+    else:
+        message = "That token was already revoked; nothing was changed."
 
     return render(
         request,
@@ -148,7 +151,7 @@ def revoke_api_token(
         {
             "tokens": repo.list_all(),
             "new_token": "",
-            "message": f"Token '{token_name}' revoked",
+            "message": message,
             "now": utcnow(),
         },
         block_name="api_tokens_page",
