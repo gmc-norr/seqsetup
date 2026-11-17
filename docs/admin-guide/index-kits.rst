@@ -66,8 +66,9 @@ Before a kit is saved, SeqSetup checks, in order:
    is. In any mode, a name given twice in one list of a YAML or TSV file is
    refused, naming it: only the second entry was kept, so the first index
    vanished and its name carried the other's sequence. A name that begins or
-   ends with a space, or holds a hidden character such as a zero-width space,
-   is refused, naming the place and the character: a CSV once took ``D701``
+   ends with a space, or holds a hidden character such as a zero-width space
+   or another character that draws nothing (a variation selector, a Hangul
+   filler, the Braille blank), is refused, naming the place and the character: a CSV once took ``D701``
    and ``D701 `` as two pairs, and the index panel drew two chips both
    reading D701 with different sequences. The same holds for the kit's own
    name and version, typed in the form or read from the file. In Illumina's

@@ -16,6 +16,17 @@ PLAIN_NAME_RE = re.compile(r"[A-Za-z0-9_-]+")
 PLAIN_VERSION_RE = re.compile(r"[A-Za-z0-9._-]+")
 
 _SEPARATORS = frozenset("\u2028\u2029")
+
+# Characters that draw nothing but are neither Cc nor Cf: Unicode's
+# default-ignorable code points of other categories (the combining grapheme
+# joiner, the Hangul and halfwidth fillers, the Khmer inherent vowels, the
+# Mongolian and other variation selectors) and the Braille blank. "D701" and
+# "D701" + one of them were two names drawn alike (review 2026-10-28, config).
+_DRAWS_NOTHING = frozenset(
+    "\u034f\u115f\u1160\u17b4\u17b5\u180b\u180c\u180d\u180f\u3164\uffa0\u2800"
+    + "".join(chr(c) for c in range(0xFE00, 0xFE10))
+    + "".join(chr(c) for c in range(0xE0100, 0xE01F0))
+)
 _NAMES = {"\t": "tab"}
 
 
@@ -24,10 +35,11 @@ def hidden_characters(text: str | None) -> list[str]:
     appearance: control characters (Unicode category Cc), format characters
     (Cf: the zero-width space, byte-order mark, soft hyphen, and the
     direction marks and overrides, which can change the order a name is
-    shown in) and the Unicode line and paragraph separators."""
+    shown in), the Unicode line and paragraph separators, and the other
+    characters that draw nothing (``_DRAWS_NOTHING``)."""
     return [
         c for c in dict.fromkeys(text or "")
-        if unicodedata.category(c) in ("Cc", "Cf") or c in _SEPARATORS
+        if unicodedata.category(c) in ("Cc", "Cf") or c in _SEPARATORS or c in _DRAWS_NOTHING
     ]
 
 
