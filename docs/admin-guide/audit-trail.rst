@@ -160,8 +160,11 @@ carries nothing has no ``refused_earlier``.
    process); and when **SeqSetup is restarted** (or stops) while refusals
    are still being counted. The rows already written are never changed, so
    they read low by however many requests had not yet been carried, with
-   nothing on the row to say so. The server log on the :doc:`logs` page,
-   and your reverse proxy's own access log, still show every request.
+   nothing on the row to say so. The web server's access lines in the
+   container log (``docker compose logs app``, see :doc:`logs`), and your
+   reverse proxy's own access log, still show every request; the
+   :doc:`logs` page does not list each one, so a flood cannot push its
+   other lines out.
 
 .. note::
    If the database cannot be reached when something happens, the action
