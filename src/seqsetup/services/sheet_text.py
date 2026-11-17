@@ -8,8 +8,10 @@ import re
 import unicodedata
 
 # A name written into the sheet's structure — a section header such as
-# ``[BCLConvert_Settings]`` or the ``InstrumentPlatform`` line — as is.
-# Same alphabet as a Sample ID.
+# ``[BCLConvert_Settings]`` or the ``InstrumentPlatform`` line — as is. It is
+# also the Sample ID alphabet, written only here: the check that refuses
+# another Sample ID and the writers that write one exactly read this one rule
+# (review 2026-10-28, code-health), so the two cannot drift apart.
 PLAIN_NAME_RE = re.compile(r"[A-Za-z0-9_-]+")
 
 # A software version written as is, e.g. ``4.3.6``.

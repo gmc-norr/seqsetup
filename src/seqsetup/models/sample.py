@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 import uuid
 
-from .index import Index, IndexPair, IndexType, checked_index_slot
+from .index import _VALID_OVERRIDE_PATTERN_RE, Index, IndexPair, IndexType, checked_index_slot
 
 
 # Illumina override-cycle notation: Y (read), I (index), U (UMI), N (mask),
@@ -24,8 +24,7 @@ _VALID_OVERRIDE_CYCLES_RE = re.compile(r'^[YIUN0-9;,]*\Z')
 
 # A per-read/per-index override PATTERN is a single segment (no ';'/',' joiner)
 # in the same Y/I/U/N/digit/* alphabet — e.g. "Y*", "N2Y*", "U8Y*", "I8N2".
-# ``\Z`` (not ``$``) so a trailing newline can't sneak past, per project convention.
-_VALID_OVERRIDE_PATTERN_RE = re.compile(r'^[YIUN0-9*]*\Z')
+# Written once, in models/index.py, which a kit's patterns go through too.
 
 
 def checked_mismatches(name: str, value: Any) -> int:

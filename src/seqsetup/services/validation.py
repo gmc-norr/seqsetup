@@ -44,7 +44,7 @@ from .cycle_calculator import (
 from .index_collision_validator import IndexCollisionValidator
 from .samplesheet_v1_exporter import SampleSheetV1Exporter
 from .sheet_plan import plan_sheet
-from .sheet_text import describe, hidden_characters
+from .sheet_text import PLAIN_NAME_RE, describe, hidden_characters
 from .validation_utils import (
     effective_index_read_length,
     effective_index_sequence,
@@ -352,9 +352,9 @@ class ValidationService:
 
         return errors
 
-    # Allowed characters in Illumina sample IDs: alphanumeric, dash, underscore.
-    # ``\Z`` (not ``$``) so a trailing newline can't sneak past.
-    _SAMPLE_ID_PATTERN = re.compile(r"^[A-Za-z0-9_\-]+\Z")
+    # Allowed characters in Illumina sample IDs: alphanumeric, dash, underscore
+    # -- the writers' own rule (sheet_text.PLAIN_NAME_RE), used with fullmatch.
+    _SAMPLE_ID_PATTERN = PLAIN_NAME_RE
 
     # The characters str.splitlines() breaks a line on. Any of them in sample
     # text written to the Sample Sheet starts a new line for some reader.
@@ -737,8 +737,8 @@ class ValidationService:
         errors: list[ConfigurationError] = []
         for sample in run.samples:
             sid = sample.sample_id
-            if sid and not cls._SAMPLE_ID_PATTERN.match(sid):
-                invalid_chars = set(c for c in sid if not re.match(r"[A-Za-z0-9_\-]", c))
+            if sid and not cls._SAMPLE_ID_PATTERN.fullmatch(sid):
+                invalid_chars = set(c for c in sid if not cls._SAMPLE_ID_PATTERN.fullmatch(c))
                 errors.append(
                     ConfigurationError(
                         severity=ValidationSeverity.ERROR,
