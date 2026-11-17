@@ -401,6 +401,12 @@ def _read_paste_input(
     field up to the size that route allows (``_ADD_FORM``,
     ``_preview_form``).
     """
+    # A text field sent as a file (only a hand-made request does) reached the
+    # str methods below as a bare 500 (review 2026-10-28, ingest).
+    if any(not isinstance(value, str)
+           for name in ("paste_data", "default_test_id", "default_test_version", "lanes")
+           for value in form.getlist(name)):
+        return None, "A text field was sent as a file. Nothing was read."
     file_name = ""
     sample_file = form.get("sample_file")
     if sample_file and hasattr(sample_file, "read") and sample_file.filename:
