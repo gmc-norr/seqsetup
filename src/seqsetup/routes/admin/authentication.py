@@ -231,9 +231,15 @@ def test_ldap_connection(
             config.ldap_config,
             active_directory=config.auth_method is AuthMethod.ACTIVE_DIRECTORY)
         success, message = ldap_service.test_connection()
-        if success:
-            config.ldap_tested = True
-            ctx.auth_config_repo.save(config)
+        # Only the flag, and only while the settings are the ones tested: the
+        # whole config saved here once wrote a narrowed Admins group, saved
+        # while the server was slow to answer, back to the old one (review
+        # 2026-10-28, ui-pages).
+        if success and not ctx.auth_config_repo.mark_ldap_tested(config):
+            return _test_result(
+                request, False,
+                "The settings were changed while the test ran, so this result was not "
+                "recorded. Run the test again.")
         return _test_result(request, success, message)
     except LDAPError as e:
         return _test_result(request, False, str(e))
