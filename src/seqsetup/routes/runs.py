@@ -591,6 +591,74 @@ def _ready_document_size(run: SequencingRun) -> int:
     return len(BSON.encode(doc))
 
 
+def _set_ready_fields(run: SequencingRun, manifest: dict, validation_result,
+                      i5_direction, ss_v2, stored_v1) -> None:
+    """What a Ready run carries besides its status: the manifest of its files,
+    assigned whole (never merged into one already there, so a Ready run names
+    exactly the files this Mark Ready stored); why it has no v1 sheet, when
+    the checks that let it through say so (spec 2026-10-05 group A3, §3); the
+    exact test versions the checks used (spec 2026-10-07 group A4, §3); and
+    of the sheets stored, the texts that were written, which the run no
+    longer holds (the user's request, 2026-10-13). One function for the
+    measured copy and the saved run, so the two carry the same fields."""
+    run.exports = manifest
+    run.samplesheet_v1_withheld = validation_result.v1_sheet_withheld
+    run.test_versions_used = list(validation_result.test_versions)
+    run.sheet_targets = sheet_targets(
+        run.instrument_platform.value, i5_direction, ss_v2, stored_v1,
+        has_i5=any(s.index2_sequence for s in run.samples),
+    )
+
+
+def _ready_document_size_before_files(run: SequencingRun, files: dict, validation_result,
+                                      i5_direction, ss_v2, stored_v1) -> int:
+    """The size of the Ready document this run would be, measured before any
+    file is written: on a copy, with a manifest of the shape the real one
+    takes (the margin covers the few bytes a real id or size may differ by).
+    Measured only after the files, a document that would not fit left five
+    records each attempt in a collection never pruned (review 2026-10-28,
+    lifecycle)."""
+    trial = SequencingRun.from_dict(run.to_dict())
+    trial.status = RunStatus.READY
+    stand_in = {}
+    for kind, content in files.items():
+        if content is not None:
+            raw = content.encode("utf-8") if isinstance(content, str) else bytes(content)
+            stand_in[kind] = {"id": "0" * 32, "sha256": "0" * 64, "size": len(raw)}
+    _set_ready_fields(trial, stand_in, validation_result, i5_direction, ss_v2, stored_v1)
+    return _ready_document_size(trial)
+
+
+def _ready_document_refusal(request: Request, run: SequencingRun, size: int,
+                            files_left: dict) -> Response:
+    """The audit row and the answer for a Ready document that will not fit."""
+    audit(
+        "run.status.denied",
+        actor=get_username(request),
+        target=run.id,
+        outcome="denied",
+        reason="ready_document_too_large",
+        attempted_status=RunStatus.READY.value,
+        document_bytes=size,
+        **_files_left(files_left),
+    )
+    return HTMLResponse(
+        templates.env.get_template("runs/_ready_refused.html").render(
+            run=run, messages=[_ready_document_too_big_message(size)],
+            # Not a validation refusal: no sample is marked, and the same
+            # run reports zero errors on the validation page (review of
+            # 9fac120, P2-1).
+            heading="Cannot mark ready: this run's exports are too large to store.",
+            sample_errors=False,
+        ),
+        headers={
+            "Cache-Control": "no-store",
+            "HX-Retarget": "#ready-message",
+            "HX-Reswap": "innerHTML",
+        },
+    )
+
+
 def _ready_document_too_big_message(size: int) -> str:
     return (
         f"This run's Ready record would be {size / 1024 / 1024:.1f} MB, and SeqSetup "
@@ -1020,20 +1088,26 @@ def update_status(
             new_ss_v1 if new_ss_v1 is not None and not validation_result.v1_sheet_withheld
             else None
         )
+        files = {
+            "samplesheet_v2": new_ss_v2,
+            "samplesheet_v1": stored_v1,
+            "json": new_json,
+            "validation_json": new_val_json,
+            "validation_pdf": new_val_pdf,
+        }
+        # The Ready document is measured before any file is written, as each
+        # file is: refused here, nothing is left behind.
+        document_size = _ready_document_size_before_files(
+            run, files, validation_result, new_i5_direction, new_ss_v2, stored_v1)
+        if document_size > _MAX_RUN_DOCUMENT - _RUN_DOCUMENT_MARGIN:
+            return _ready_document_refusal(request, run, document_size, {})
         # Filled in as each file is stored, so every refusal below names what
         # this attempt left in an insert-only collection (CLAUDE.md,
         # ``_files_left``; review LIFECYCLE-1).
         files_written: dict = {}
         try:
             new_exports = write_exports(
-                ctx, run,
-                {
-                    "samplesheet_v2": new_ss_v2,
-                    "samplesheet_v1": stored_v1,
-                    "json": new_json,
-                    "validation_json": new_val_json,
-                    "validation_pdf": new_val_pdf,
-                },
+                ctx, run, files,
                 actor=get_username(request),
                 written=files_written,
             )
@@ -1221,25 +1295,12 @@ def update_status(
         with saving_run(run, ctx, request):
             run.status = new_status
             if new_status == RunStatus.READY:
-                # The manifest of the files just written, assigned whole:
-                # never merged into one already there, so a Ready run names
-                # exactly the files this Mark Ready stored.
-                run.exports = new_exports
-                # No v1 sheet when the checks that let the run through say it
-                # cannot carry their settings (spec 2026-10-05 group A3, §3).
-                run.samplesheet_v1_withheld = validation_result.v1_sheet_withheld
-                # The exact test versions the checks used (spec 2026-10-07 group A4, §3).
-                run.test_versions_used = list(validation_result.test_versions)
-                # Of the sheets just stored (the user's request, 2026-10-13):
-                # the texts that were written, which the run no longer holds.
-                run.sheet_targets = sheet_targets(
-                    run.instrument_platform.value, new_i5_direction,
-                    new_ss_v2, stored_v1,
-                    has_i5=any(s.index2_sequence for s in run.samples),
-                )
+                _set_ready_fields(run, new_exports, validation_result,
+                                  new_i5_direction, new_ss_v2, stored_v1)
                 # Everything the Ready run will carry is on it now: measure it
-                # before saving_run saves, and refuse rather than let the driver
-                # answer DocumentTooLarge with a bare 500 (F6).
+                # again before saving_run saves (it was measured before the
+                # files with a stand-in manifest), and refuse rather than let
+                # the driver answer DocumentTooLarge with a bare 500 (F6).
                 document_size = _ready_document_size(run)
                 if document_size > _MAX_RUN_DOCUMENT - _RUN_DOCUMENT_MARGIN:
                     raise ReadyDocumentTooBig(document_size)
@@ -1255,31 +1316,7 @@ def update_status(
                 run.test_versions_used = []
                 run.sheet_targets = {}
     except ReadyDocumentTooBig as too_big:
-        audit(
-            "run.status.denied",
-            actor=get_username(request),
-            target=run.id,
-            outcome="denied",
-            reason="ready_document_too_large",
-            attempted_status=new_status.value,
-            document_bytes=too_big.size,
-            **_files_left(new_exports),
-        )
-        return HTMLResponse(
-            templates.env.get_template("runs/_ready_refused.html").render(
-                run=run, messages=[_ready_document_too_big_message(too_big.size)],
-                # Not a validation refusal: no sample is marked, and the same
-                # run reports zero errors on the validation page (review of
-                # 9fac120, P2-1).
-                heading="Cannot mark ready: this run's exports are too large to store.",
-                sample_errors=False,
-            ),
-            headers={
-                "Cache-Control": "no-store",
-                "HX-Retarget": "#ready-message",
-                "HX-Reswap": "innerHTML",
-            },
-        )
+        return _ready_document_refusal(request, run, too_big.size, new_exports)
     if new_status == RunStatus.READY:
         edit_locks.release(ctx.edit_lock_repo, run.id)
     elif new_status == RunStatus.DRAFT:
