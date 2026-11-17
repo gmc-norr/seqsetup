@@ -708,6 +708,12 @@ def _find_index(ctx: AppContext, idx_type: str, idx_id: str, kit_id: str, kit_fi
         found = kit.get_index_pair_by_id(idx_id) if idx_type == "pair" else kit.get_index_by_id(idx_id)
     if found is None:
         return None, None, Response(f"{what} not found", status_code=404)
+    # get_index_by_id searches the i7 and i5 lists alike: an id of the other
+    # kind is refused here, not left to the model's bare 500 (review
+    # 2026-10-28, editing-server).
+    if idx_type in ("i7", "i5") and found.index_type.value != idx_type:
+        return None, None, Response(
+            f"{found.name} is an {found.index_type.value}, not an {idx_type}.", status_code=400)
     return found, kits[0], None
 
 
@@ -2080,6 +2086,10 @@ def clear_index(
     # is refused instead of cleared (F8). Before the half-of-a-pair refusal:
     # a page that showed two single indexes where the other tab has since put
     # a pair is out of date, which is the more useful thing to be told.
+    # The row's buttons send i7, i5 or nothing (both); any other kind fell to
+    # the clear-both branch and removed an index it did not name.
+    if index_type not in ("", "i7", "i5"):
+        return Response(f"Invalid index type: {index_type}", status_code=400)
     shown = _shown_indexes(form.get("target_indexes", ""), 1)
     if shown is None:
         return Response(STALE_PAGE_CLEAR, status_code=400)
