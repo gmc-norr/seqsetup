@@ -57,8 +57,9 @@ The event name says what happened. The main groups are:
   name it was given in ``target_user`` the same way as a refused sign-in:
   as typed only when it names an account SeqSetup knows, else
   ``(unknown name)`` and a few hex characters.
-- **Runs and samples** -- ``run.status.changed`` (Mark Ready, back to
-  Draft), ``run.status.denied``, ``run.archived``, ``run.deleted``,
+- **Runs and samples** -- ``run.created`` (New Run), ``run.status.changed``
+  (Mark Ready, back to Draft), ``run.status.denied``, ``run.archived``
+  (either Archive button), ``run.deleted``,
   ``run.delete.failed``, ``run.delete.copy_unconfirmed``, ``run.cloned``,
   ``run.created_from_template``, ``run.edit.started`` (Edit run;
   ``from_user`` names whose editing it took over when that person had

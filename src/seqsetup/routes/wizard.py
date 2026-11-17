@@ -16,6 +16,7 @@ from ..data.instruments import (
 )
 from ..models.sequencing_run import RunCycles, RunStatus
 from ..templating import render
+from ..services.audit_log import audit
 from ..services.run_history import record_run_created_safe
 from ..services import edit_locks
 from .dependencies import get_ctx
@@ -38,6 +39,9 @@ def wizard_new(
         actor, i5_workflow=standard_i5_workflow(ctx.run_repo.NEW_RUN_INSTRUMENT.value)
     )
     record_run_created_safe(ctx, run, actor, source="blank")
+    # Duplicate and a template run are audited; a blank one was not (review
+    # 2026-10-28, lifecycle).
+    audit("run.created", actor=actor, target=run.id)
     # Its maker edits it first: one person edits a Draft at a time.
     if user:
         edit_locks.grant(ctx.edit_lock_repo, run.id, user)

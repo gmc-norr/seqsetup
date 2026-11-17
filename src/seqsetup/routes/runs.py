@@ -1285,7 +1285,10 @@ def update_status(
             edit_locks.grant(ctx.edit_lock_repo, run.id, user)
 
     audit(
-        "run.status.changed",
+        # An archive is run.archived whichever button made it: the dashboard's
+        # writes that, and the guide lists run.status.changed for Mark Ready
+        # and back to Draft (review 2026-10-28, lifecycle).
+        "run.archived" if new_status == RunStatus.ARCHIVED else "run.status.changed",
         actor=get_username(request),
         target=run.id,
         from_status=previous_status,
