@@ -92,6 +92,7 @@ class ColorAnalysisValidator:
                             index_type="i5",
                             sequence=i5_seq,
                             dark_base=dark_base,
+                            read_sequence=read_seq if read_seq != i5_seq else "",
                         )
                     )
 

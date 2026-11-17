@@ -164,12 +164,17 @@ class DarkCycleError:
     index_type: str  # "i7" or "i5"
     sequence: str  # The index sequence
     dark_base: str  # The dark base (e.g., "G")
+    # The sequence as the instrument reads it, when that is not ``sequence``
+    # (an i5 read as its reverse complement): the stored one does not start
+    # with the dark bases (review 2026-10-28, ui-pages).
+    read_sequence: str = ""
 
     @property
     def description(self) -> str:
         """Human-readable description."""
+        read = f", read as {self.read_sequence}" if self.read_sequence else ""
         return (
-            f"{self.sample_name}: {self.index_type} index ({self.sequence}) "
+            f"{self.sample_name}: {self.index_type} index ({self.sequence}{read}) "
             f"starts with two dark bases ({self.dark_base}{self.dark_base})"
         )
 

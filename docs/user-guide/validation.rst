@@ -268,6 +268,9 @@ names the channels and bases for the run's own instrument.
    first two index cycles. That check's errors are listed on the **Issues**
    tab alongside collisions, not on the Color Balance tab, because it is
    about one sample's own index, not the mix of indexes sharing a lane.
+   On an instrument that reads the i5 as its reverse complement, the error
+   names the i5 as stored and as read -- *"i5 index (AGTCAACC, read as
+   GGTTGACT)"* -- since only the second starts with the dark bases.
    The **Dark Cycles** tab is where that detail lives: every indexed
    sample's own i7 and i5 index, with each dark base highlighted and a
    per-index status, whether or not it triggered an error.

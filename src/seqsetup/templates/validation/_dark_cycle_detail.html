@@ -7,5 +7,6 @@
     <span class="collision-sample">{{ error.sample_name }}</span>
     <span class="collision-vs"> — {{ error.index_type }} index </span>
     <code class="sequence">{{ error.sequence }}</code>
+    {% if error.read_sequence %}<span class="collision-vs"> (read as </span><code class="sequence">{{ error.read_sequence }}</code><span class="collision-vs">)</span>{% endif %}
     <span class="collision-distance"> starts with two dark bases ({{ error.dark_base }}{{ error.dark_base }})</span>
 </div>
