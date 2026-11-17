@@ -10,6 +10,7 @@ the live runs collection. Nothing here changes a copy or a run.
 Admin-only via router-level require_admin_dep.
 """
 
+import json
 from datetime import datetime
 from typing import Optional
 
@@ -42,6 +43,17 @@ def _minute(iso: Optional[str]) -> str:
     return local_time(datetime.fromisoformat(iso)) if iso else ""
 
 
+def _readable_run(copy: DeletedRun) -> Optional[SequencingRun]:
+    """The kept run, or None when this version's models refuse it (an
+    instrument a later release no longer knows): its page and history then
+    answered 500, though the copy is the record of a run that is gone
+    (review 2026-10-28, ui-pages)."""
+    try:
+        return SequencingRun.from_dict(copy.run)
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
 def _find(ctx: AppContext, copy_id: str) -> Optional[tuple[DeletedRun, dict]]:
     return visible_copy(ctx.deleted_run_repo, ctx.run_repo, sanitize_string(copy_id, _ID_MAX))
 
@@ -67,9 +79,11 @@ def deleted_run_page(copy_id: str, request: Request, ctx: AppContext = Depends(g
     if found is None:
         return Response(_NOT_FOUND, status_code=404)
     copy, row = found
+    run = _readable_run(copy)
     return render(request, "admin/deleted_run.html", {
         "copy": copy,
-        "run": SequencingRun.from_dict(copy.run),
+        "run": run,
+        "stored_record": None if run else json.dumps(copy.run, indent=2, default=str),
         "shown_state": row["shown_state"],
         "shown_deleted_by": row["shown_deleted_by"],
         "deleted_when": _minute(row.get("finished_at") or row["started_at"]),
@@ -106,7 +120,9 @@ def deleted_run_history(
     if has_more and entries:
         next_ts, next_id = entries[-1].cursor()
     return render(request, "runs/_history_list.html", {
-        "run": SequencingRun.from_dict(copy.run),
+        # history_url below is the only link the list draws, so a copy this
+        # version cannot read needs no run here.
+        "run": _readable_run(copy),
         "entries": entries,
         "next_ts": next_ts,
         "next_id": next_id,

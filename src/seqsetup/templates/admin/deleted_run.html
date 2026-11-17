@@ -5,8 +5,22 @@
 {% block content %}
 <div id="deleted-run-page" class="space-y-4">
     <p><a href="/admin/deleted-runs" class="underline text-sm">← Deleted runs</a></p>
-    <h2 class="text-2xl font-semibold">{{ run.run_name or "(no name)" }}</h2>
+    <h2 class="text-2xl font-semibold">{{ (run.run_name if run else copy.run_name) or "(no name)" }}</h2>
 
+    {% if not run %}
+    <dl class="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
+        <dt class="font-medium">State</dt><dd>{{ shown_state }}</dd>
+        <dt class="font-medium">Status when deleted</dt><dd>{{ copy.status | capitalize }}</dd>
+        <dt class="font-medium">Deleted</dt><dd>{{ shown_deleted_by }}, {{ deleted_when }}</dd>
+    </dl>
+    <fieldset class="config-panel">
+        <legend>The run as it was kept</legend>
+        <p class="text-sm">This version of SeqSetup cannot read this run: it holds a value
+            today's version does not accept, such as an instrument it no longer knows. The
+            record is shown below exactly as it was kept.</p>
+        <pre class="whitespace-pre-wrap text-xs font-mono">{{ stored_record }}</pre>
+    </fieldset>
+    {% else %}
     <dl class="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
         <dt class="font-medium">State</dt><dd>{{ shown_state }}</dd>
         <dt class="font-medium">Description</dt><dd>{{ run.run_description or "—" }}</dd>
@@ -27,6 +41,7 @@
         <p class="text-slate-500 text-sm">No samples.</p>
         {% endif %}
     </fieldset>
+    {% endif %}
 
     <fieldset class="config-panel">
         <legend>Change history</legend>

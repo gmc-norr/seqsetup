@@ -61,7 +61,10 @@ One deleted run
 
 Select a run's name to see the copy: its description, status when deleted,
 instrument and flowcell, who created and last changed it, who deleted it
-and when, its Sample IDs, and its change history.
+and when, its Sample IDs, and its change history. A copy holding a value
+this version of SeqSetup no longer accepts -- an instrument a later release
+does not know, say -- still opens: the page says so and shows the run's
+record exactly as it was kept, with its change history below.
 
 .. figure:: /_static/screenshots/admin/deleted-run.png
    :alt: One deleted run: its details, its list of Sample IDs, and its change history, with the Sample IDs outlined.
