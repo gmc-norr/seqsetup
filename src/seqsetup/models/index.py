@@ -325,6 +325,14 @@ class IndexKit:
                 return pair
         return None
 
+    def deletable_by(self, username: str, is_admin: bool) -> bool:
+        """Whether this user may delete the kit: an admin any kit, anyone else
+        only a kit they uploaded. A synced kit's owner is written as
+        "github_sync", which is also a valid username, so it is no one's own
+        (review 2026-10-28, security)."""
+        return is_admin or (self.source == "user" and bool(username)
+                            and self.created_by == username)
+
     def get_index_by_id(self, index_id: str) -> Optional[Index]:
         """Find an individual index by its ID (for combinatorial/single mode)."""
         for idx in self.i7_indexes:

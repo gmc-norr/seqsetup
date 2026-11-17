@@ -360,8 +360,8 @@ def remove_index_kit(
                 status_code=404,
                 detail=f"Index kit '{name}' version '{version}' not found.",
             )
-        if kit.created_by != user.username:
-            raise HTTPException(status_code=403, detail="You can only remove kits you created")
+        if not kit.deletable_by(user.username, is_admin=False):
+            raise HTTPException(status_code=403, detail="You can only remove kits you uploaded")
 
     deleted = ctx.index_kit_repo.delete(name, version)
     if deleted:

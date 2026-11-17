@@ -93,7 +93,7 @@
 
     <div class="flex gap-2">
         <a href="/indexes/download/{{ name|urlencode }}/{{ version|urlencode }}" class="bg-slate-200 hover:bg-slate-300 text-slate-800 rounded px-3 py-1">Download YAML</a>
-        {% set can_delete = user and (user.is_admin or kit.created_by == user.username) %}
+        {% set can_delete = user and kit.deletable_by(user.username, user.is_admin) %}
         {% if can_delete %}
         <button type="button"
                 class="bg-red-600 hover:bg-red-700 text-white rounded px-3 py-1"

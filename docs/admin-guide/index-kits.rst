@@ -404,7 +404,10 @@ older browsers.
 Deleting a kit
 -----------------
 
-Select **Delete**, on the list or the detail page, and confirm.
+Select **Delete**, on the list or the detail page, and confirm. An
+administrator may delete any kit; anyone else only a kit they uploaded. A kit
+the configuration sync brought in belongs to no user, so only an
+administrator may delete it.
 
 .. warning::
    Deleting a kit is immediate and permanent, and **SeqSetup does not check
