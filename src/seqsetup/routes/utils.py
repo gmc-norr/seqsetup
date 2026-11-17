@@ -3,8 +3,9 @@
 Access-model note (audit L1)
 ----------------------------
 SeqSetup is intentionally single-tenant: any authenticated user with
-``standard`` role can view, edit, and (when archived) delete any run in the
-system. There is no per-resource owner field and no ACL check beyond the
+``standard`` role can view and edit any run in the system (one person edits
+a Draft at a time: the edit lock), and delete an empty Draft that was never
+Ready; only an admin can delete an archived run (routes/dashboard.py). There is no per-resource owner field and no ACL check beyond the
 auth gate. The ``admin`` role is the only authorization boundary, used for
 config changes (instruments, auth, LIMS, index kits) and user management.
 

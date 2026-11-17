@@ -165,7 +165,8 @@ def get_archivable_run(
     run_id: str,
     ctx: AppContext = Depends(get_ctx),
 ) -> SequencingRun:
-    """Load a run for archive/delete; raise 404 if missing.
+    """Load a run whatever its status; raise 404 if missing. Used by
+    archive and delete, and by Mark Ready, Duplicate and Save as template.
 
     Unlike `get_editable_run` (which requires DRAFT), this dep does NOT
     check status — archive is valid from READY, and delete from an empty

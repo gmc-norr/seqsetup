@@ -208,7 +208,7 @@ function handleIndexDrop(event, sampleId, runId, dropZoneType) {
     // Get context from drop zone data attribute (for simplified wizard views)
     const context = dropZone.dataset ? (dropZone.dataset.context || '') : '';
 
-    // Get existing_ids from sample-table data attribute (for filtering in add_step2)
+    // Get existing_ids from sample-table data attribute
     const sampleTable = document.getElementById('sample-table');
     const existingIds = sampleTable ? (sampleTable.dataset.existingIds || '') : '';
 

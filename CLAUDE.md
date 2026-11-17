@@ -150,26 +150,36 @@ See `ARCHITECTURE.md` for the canonical patterns. Quick reference for
 run-editing handlers:
 
 ```python
-from typing import Annotated
-from fastapi import Depends, Form
-from .dependencies import get_editable_run, saving_run
+from fastapi import Depends
+from starlette.datastructures import FormData
+from .dependencies import get_editable_run, saving_run, submitted_form
 from ..models.sequencing_run import SequencingRun
 
-@router.post("/runs/{run_id}/samples", response_class=HTMLResponse)
-def add_sample(
+@router.post("/runs/{run_id}/name", response_class=HTMLResponse)
+def update_run_name(          # a plain def: Starlette runs it on a worker thread
     request: Request,
-    form: Annotated[AddSampleForm, Form()],
+    form: FormData = Depends(submitted_form),
     run: SequencingRun = Depends(get_editable_run),
     ctx: AppContext = Depends(get_ctx),
 ):
-    # 1. Pydantic Form() already validated + sanitized the inputs
-    # 2. get_editable_run loaded the run AND raised 403 if not editable
+    # 1. get_editable_run waited for the run's turn, loaded it, and raised
+    #    403 (not a Draft) or 409 (another person holds its edit lock)
+    # 2. Check what was sent -- only the fields sent, each bounded -- and
+    #    refuse (400/409) before writing anything
+    if "run_name" not in form:
+        return Response("Nothing to save", status_code=400)
     # 3. Mutate the model, then touch+save inside the CM:
     with saving_run(run, ctx, request):
-        run.add_sample(form.to_sample())
-    # 4. Return the rendered fragment (block_name="..." for HTMX swap):
-    return render(request, "runs/edit.html", {...}, block_name="sample_table")
+        run.run_name = sanitize_string(form.get("run_name", ""), 256)
+    # 4. Answer: a rendered fragment (render(..., block_name="...") for an
+    #    HTMX swap), or, as the name box needs nothing redrawn, an empty one
+    return Response("")
 ```
+
+(`routes/runs.py: update_run_name` is the real one, which also refuses a
+save from a page showing another version of the run; a form with a fixed set
+of fields may take a Pydantic model, `form: Annotated[CreateTokenForm,
+Form()]`, as `routes/api_tokens.py` does.)
 
 For admin-only routes, attach the dep at router level:
 `router = APIRouter(dependencies=[Depends(require_admin_dep)])`.
@@ -213,11 +223,13 @@ src/seqsetup/
 ├── api/                 # FastAPI sub-app for /api/* (Bearer-auth JSON API + Swagger)
 ├── forms/               # Pydantic Form() validators (shared across routes)
 ├── templates/           # Jinja2 templates
-│   ├── admin/           # Admin pages (auth, config-sync, instruments, logs, sample-api, users, api-tokens)
+│   ├── admin/           # Admin pages (api-tokens, audit, authentication, config-sync, deleted-run(s), instruments, local-users, logs, sample-api)
 │   ├── runs/            # Edit-run page + per-section partials
 │   ├── validation/      # Validation page + tab content partials
 │   ├── wizard/          # New-run wizard + add-samples wizard partials
 │   ├── indexes/         # Index kits list/import/detail
+│   ├── run_templates/   # Run templates list
+│   ├── served_runs/     # API Exports pages
 │   └── _app_shell.html, _base.html, _messages.html, etc.
 ├── models/              # Dataclasses — self-validating, with to_dict/from_dict
 ├── repositories/        # MongoDB access — thin, no business logic

@@ -9,7 +9,7 @@
      show_bulk_actions:  bool   — toggles lanes/override/mismatches cells;
                                   True (the run page) shows the clear-index buttons only
                                   while editingIndexes (runs/edit.html) is on
-     context:            str    — passed through to mutation endpoints ("" or "add_step2")
+     context:            str    — passed through to mutation endpoints (every page passes "")
      editable:           bool   — toggles input vs read-only displays; toggles delete button
      show_checkboxes:    bool|None — override; None derives from show_bulk_actions and editable
 
@@ -272,7 +272,7 @@
                     title="Delete sample"
                     hx-delete="/runs/{{ run_id }}/samples/{{ sample.id }}{{ ctx_param }}"
                     hx-vals='{{ {"target_indexes": shown_indexes} | tojson }}'
-                    hx-target="{{ '#sample-row-' ~ sample.id if context == 'add_step2' else '#sample-section' }}"
+                    hx-target="#sample-section"
                     hx-swap="outerHTML"
                     hx-confirm="Delete sample {{ sample.sample_id or sample.id }}?">&times;</button>
         </td>
