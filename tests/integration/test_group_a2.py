@@ -726,6 +726,12 @@ class TestRecordsThatCannotBeUsed:
         def unreachable():
             raise ServerSelectionTimeoutError("db-host-7:27017: timed out")
 
+        if path.endswith("/toggle"):
+            # A switch of an id no record has is refused before the page is
+            # read (review 2026-10-28, config): switch a stored one.
+            _store_old_format_record(ctx)
+            data = dict(data, instrument_id=ctx.instrument_definition_repo.collection.find_one(
+                {"name": NOVASEQ_X.value})["_id"])
         monkeypatch.setattr(ctx.instrument_definition_repo, "list_all", unreachable)
 
         if method == "get":

@@ -75,7 +75,14 @@ def toggle_synced_instrument(
     ctx: AppContext = Depends(get_ctx),
 ) -> Response:
     """POST /admin/instruments/synced/toggle — HTMX fragment swap."""
-    ctx.instrument_definition_repo.set_enabled(form.instrument_id, form.enabled)
+    if not ctx.instrument_definition_repo.set_enabled(form.instrument_id, form.enabled):
+        # Every sync writes the records with new ids: a switch on a page
+        # loaded before the latest sync matched nothing, yet answered 200
+        # and was audited as switched (review 2026-10-28, config).
+        return Response(
+            "The instruments were synced again since this page was loaded, so nothing "
+            "was switched. Reload the page and switch it again.",
+            status_code=409, media_type="text/plain")
     # New Run, the instrument route and Mark Ready read the flag through the
     # synced-instrument cache; drop it so they see this change now (F27).
     clear_synced_instruments_cache()
