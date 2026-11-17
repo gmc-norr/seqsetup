@@ -10,6 +10,13 @@
         {% if kit.description %}<p class="text-slate-600">{{ kit.description }}</p>{% endif %}
     </div>
 
+    {% if warnings %}
+    <div class="bg-amber-100 border border-amber-400 text-amber-800 rounded px-3 py-2 text-sm" role="status">
+        <p class="font-medium">The kit's checks found:</p>
+        <ul class="list-disc ml-5">{% for warning in warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+
     <div class="bg-slate-50 border rounded p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
         <div><div class="text-slate-500">Mode</div><div class="font-medium">{{ kit.index_mode.value }}</div></div>
         <div><div class="text-slate-500">Created by</div><div class="font-medium">{{ kit.created_by or "—" }}</div></div>

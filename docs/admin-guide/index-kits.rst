@@ -201,20 +201,18 @@ Before a kit is saved, SeqSetup checks, in order:
 
 .. warning::
    A duplicate pair *sequence* under a different name -- two indexes that
-   are physically indistinguishable at demultiplexing time -- is detected
-   internally but is **not shown anywhere**: it neither blocks the upload
-   nor appears on any page after it. The kit saves normally. If you
-   suspect a kit has this problem, check for it yourself by comparing
-   sequences in the downloaded YAML (**Download YAML**, below).
+   are physically indistinguishable at demultiplexing time -- does not
+   block the upload: the kit saves. The upload then opens the kit's own
+   page instead of the list, and that page lists the warning above the
+   kit's details every time it is opened.
 
-Only the **content type** check (2) and a file that fails to **parse** (3)
-are recorded on the :doc:`audit-trail` on rejection, alongside a
-**successful** upload. A refusal by the rules below is recorded too, under
-the reason it was refused for (``kit_file_problems``, ``repeated_names``,
-``columns_not_read``, ``kit_names_nothing``, ``kit_mode_differs``, or
-``form_box_refused`` for a value typed in the form). The **size** cap (1),
-**field validation** (4), and a **name + version clash** (5) reject the
-upload without an audit trail entry -- nothing is recorded for those three.
+Every upload is recorded on the :doc:`audit-trail`, saved or refused. A
+refusal is recorded under the reason it was refused for:
+``file_too_large`` (1), ``binary_content`` (2), ``kit_checks_failed`` (4),
+``kit_exists`` (5), ``kit_file_problems``, ``repeated_names``,
+``columns_not_read``, ``kit_names_nothing`` or ``kit_mode_differs`` for
+the rules below, or ``form_box_refused`` for a value typed in the form; a
+file that fails to **parse** (3) is recorded with no reason.
 
 .. note::
    A rejected upload never partially saves. Nothing is added to the kit

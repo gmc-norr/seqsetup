@@ -17,6 +17,7 @@ URL change in this commit:
 """
 
 import logging
+from urllib.parse import quote
 import re
 from typing import Annotated, Optional
 
@@ -181,6 +182,13 @@ def upload_index_kit(
     try:
         file_content = read_upload_capped(index_file, MAX_INDEX_FILE_SIZE)
     except UploadTooLargeError:
+        audit(
+            "index_kit.upload",
+            actor=get_username(request),
+            target=index_file.filename or "",
+            outcome="failure",
+            reason="file_too_large",
+        )
         return _error_fragment(
             request,
             f"File too large. Maximum size is {MAX_INDEX_FILE_SIZE // 1024} KB.",
@@ -261,11 +269,26 @@ def upload_index_kit(
 
         kit.created_by = user.username if user else ""
 
+        # Every outcome is audited, these two too (review 2026-10-28, ui-pages).
         validation = IndexValidator.validate(kit)
         if not validation.is_valid:
+            audit(
+                "index_kit.upload",
+                actor=get_username(request),
+                target=kit.kit_id,
+                outcome="failure",
+                reason="kit_checks_failed",
+            )
             return _error_fragment_list(request, "Validation errors:", validation.errors)
 
         if ctx.index_kit_repo.exists(kit.name, kit.version):
+            audit(
+                "index_kit.upload",
+                actor=get_username(request),
+                target=kit.kit_id,
+                outcome="failure",
+                reason="kit_exists",
+            )
             return _error_fragment(
                 request,
                 f"An index kit named '{kit.name}' version '{kit.version}' already exists.",
@@ -320,8 +343,15 @@ def upload_index_kit(
         kit_version=kit.version,
         mode=kit.index_mode.value,
     )
-    # HTMX redirect to refresh the kits list page.
-    return Response(content="", status_code=200, headers={"HX-Redirect": "/indexes"})
+    # HTMX redirect to refresh the kits list page -- or, when the checks
+    # warned (two pairs with the same sequences), to the kit's own page,
+    # which shows its warnings: the list said nothing of them (review
+    # 2026-10-28, ui-pages).
+    if validation.warnings:
+        target = f"/indexes/detail/{quote(kit.name, safe='')}/{quote(kit.version, safe='')}"
+    else:
+        target = "/indexes"
+    return Response(content="", status_code=200, headers={"HX-Redirect": target})
 
 
 def _name_and_version(kit_path: str) -> tuple[str, str]:
@@ -404,7 +434,8 @@ def index_kit_detail(
     return render(
         request,
         "indexes/detail.html",
-        {"kit": kit, "user": user, "name": name, "version": version},
+        {"kit": kit, "user": user, "name": name, "version": version,
+         "warnings": IndexValidator.validate(kit).warnings},
     )
 
 
