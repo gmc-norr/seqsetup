@@ -48,8 +48,9 @@ from ..services.sample_api import name_list
 from ..services.sample_parser import parse_pasted_samples, read_pasted_samples
 from ..services.versioned_tests import offered_tests
 from ..templating import render, templates
-from .dependencies import (get_ctx, get_editable_run, get_editable_run_to_read, saving_run,
-                           submitted_form, submitted_form_with_parts_up_to)
+from .dependencies import (editable_run_in_its_turn, get_ctx, get_editable_run,
+                           get_editable_run_to_read, saving_run, submitted_form,
+                           submitted_form_with_parts_up_to)
 from .utils import (
     MAX_KIT_ID_LEN,
     UploadTooLargeError,
@@ -1197,7 +1198,7 @@ def preview_worklist(
 @router.post("/runs/{run_id}/samples/fetch-worklist", response_class=HTMLResponse)
 def import_worklist_samples(
     request: Request,
-    run: SequencingRun = Depends(get_editable_run),
+    run: SequencingRun = Depends(get_editable_run_to_read),
     ctx: AppContext = Depends(get_ctx),
     worklist_id: Annotated[str, Form()] = "",
     plan: Annotated[str, Form()] = "",
@@ -1229,39 +1230,43 @@ def import_worklist_samples(
     if not api_config.enabled or not api_config.base_url:
         return _banner_only(request, [{"text": "Sample API is not enabled or base URL is not configured.", "kind": "error"}])
 
+    # The LIMS is asked holding no turn, so the person's own saves do not
+    # wait on it; the turn is taken after, for the plan and the save (review
+    # 2026-10-28, concurrency; the user's choice of 2026-11-18).
     success, message, raw_data = fetch_worklist_samples(api_config, worklist_id)
     if not success:
         return _banner_only(request, [{"text": f"Failed to fetch worklist samples: {message}", "kind": "error"}])
 
-    try:
-        new_samples, skipped_duplicates = _plan_worklist_import(
-            run, raw_data, api_config, worklist_id, picked_lanes)
-    except ValueError as e:
-        return _banner_only(request, [{"text": f"Worklist import rejected: {e}", "kind": "error"}])
+    with editable_run_in_its_turn(run.id, ctx, request) as run:
+        try:
+            new_samples, skipped_duplicates = _plan_worklist_import(
+                run, raw_data, api_config, worklist_id, picked_lanes)
+        except ValueError as e:
+            return _banner_only(request, [{"text": f"Worklist import rejected: {e}", "kind": "error"}])
 
-    if not new_samples and not skipped_duplicates:
-        return _banner_only(request, [{"text": "No valid samples found in worklist.", "kind": "warning"}])
+        if not new_samples and not skipped_duplicates:
+            return _banner_only(request, [{"text": "No valid samples found in worklist.", "kind": "warning"}])
 
-    if not plan:
-        return _banner_only(request, [{"text": _IMPORT_NEEDS_A_PREVIEW, "kind": "error"}])
-    if plan != _worklist_plan_signature(worklist_id, new_samples, skipped_duplicates):
-        return _banner_only(
-            request, [{"text": _CHANGED_SINCE_THE_PREVIEW, "kind": "error"}], status_code=409)
+        if not plan:
+            return _banner_only(request, [{"text": _IMPORT_NEEDS_A_PREVIEW, "kind": "error"}])
+        if plan != _worklist_plan_signature(worklist_id, new_samples, skipped_duplicates):
+            return _banner_only(
+                request, [{"text": _CHANGED_SINCE_THE_PREVIEW, "kind": "error"}], status_code=409)
 
-    added_count = len(new_samples)
-    if added_count > 0:
-        with saving_run(run, ctx, request):
-            for sample in new_samples:
-                run.add_sample(sample)
-        audit(
-            "sample.worklist_imported",
-            actor=get_username(request),
-            target=run_id,
-            worklist_id=worklist_id,
-            added_count=added_count,
-            skipped_duplicates_count=len(skipped_duplicates),
-            lanes=",".join(str(n) for n in picked_lanes),
-        )
+        added_count = len(new_samples)
+        if added_count > 0:
+            with saving_run(run, ctx, request):
+                for sample in new_samples:
+                    run.add_sample(sample)
+            audit(
+                "sample.worklist_imported",
+                actor=get_username(request),
+                target=run_id,
+                worklist_id=worklist_id,
+                added_count=added_count,
+                skipped_duplicates_count=len(skipped_duplicates),
+                lanes=",".join(str(n) for n in picked_lanes),
+            )
 
     messages: list[dict] = []
     if added_count == 0:

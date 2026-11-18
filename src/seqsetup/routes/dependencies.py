@@ -12,7 +12,9 @@ Clinical-safety contract (codified per Section 7 of the design spec):
   and that the request's user holds its edit lock.
   ``get_editable_run_to_read`` makes the same checks without a turn, for a
   route that saves nothing; ``wait_for_run_turn`` lets Mark Ready wait for
-  the saves in line without holding a turn itself. ``get_draft_run`` skips the lock
+  the saves in line without holding a turn itself; ``editable_run_in_its_turn``
+  takes the turn from inside a route that first waited on the LIMS holding
+  none. ``get_draft_run`` skips the lock
   check: it is only for the four ``/edit-lock`` routes that take, give
   back or keep the lock (tests/integration/test_edit_lock.py lists every
   run-changing route that does not use ``get_editable_run``). Mutation
@@ -30,6 +32,8 @@ Clinical-safety contract (codified per Section 7 of the design spec):
 
 import logging
 from contextlib import contextmanager
+
+import anyio
 from typing import AsyncIterator, Callable, Iterator
 
 from fastapi import Depends, HTTPException, Request
@@ -126,6 +130,30 @@ def get_editable_run_to_read(
     run = _load_and_check_editable(run_id, ctx.run_repo)
     require_edit_lock(run, ctx, request)
     return run
+
+
+@contextmanager
+def editable_run_in_its_turn(run_id: str, ctx: AppContext, request: Request) -> Iterator[SequencingRun]:
+    """Take the run's turn from the route's worker thread, then load and
+    check the run as ``get_editable_run`` does, and hold the turn for the
+    body. For a route that must wait on something slow -- the LIMS -- before
+    it saves: it takes ``get_editable_run_to_read``, does the slow part
+    holding no turn, then saves inside this. The worksheet import asked the
+    LIMS inside its turn, so the person's own saves waited, and were refused
+    after ``TURN_WAIT_SECONDS`` (review 2026-10-28, concurrency). The run is
+    loaded again here, so what is saved is built from the run as it is in
+    the turn."""
+    held = run_turns.turn(run_id)
+    try:
+        anyio.from_thread.run(held.__aenter__)
+    except run_turns.TurnNotGiven as refused:
+        raise ConflictError(str(refused)) from None
+    try:
+        run = _load_and_check_editable(run_id, ctx.run_repo)
+        require_edit_lock(run, ctx, request)
+        yield run
+    finally:
+        anyio.from_thread.run(held.__aexit__, None, None, None)
 
 
 async def wait_for_run_turn(run_id: str) -> None:

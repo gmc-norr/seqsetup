@@ -64,10 +64,29 @@ def _saves_a_run(fn) -> bool:
     return False
 
 
+def _saves_only_in_its_turn(fn) -> bool:
+    """True when every save in ``fn`` sits inside ``with
+    editable_run_in_its_turn(...)``, which takes the turn from the worker
+    thread after a slow step done holding none (the worksheet import, review
+    2026-10-28, concurrency)."""
+    inside = set()
+    for node in ast.walk(fn):
+        if isinstance(node, ast.With) and any(
+                "editable_run_in_its_turn(" in ast.unparse(item.context_expr) for item in node.items):
+            inside.update(id(n) for n in ast.walk(node))
+    saves = [node for node in ast.walk(fn)
+             if (isinstance(node, ast.With) and any("saving_run(" in ast.unparse(i.context_expr)
+                                                    for i in node.items))
+             or (isinstance(node, ast.Call) and ast.unparse(node.func).endswith("run_repo.save"))]
+    return bool(saves) and all(id(node) in inside for node in saves)
+
+
 def _savers() -> dict:
-    """Function name -> True when it takes Depends(get_editable_run), for
-    each route-module function that saves a run."""
-    return {fn.name: _depends_on(fn, "get_editable_run") for fn in _functions() if _saves_a_run(fn)}
+    """Function name -> True when it takes Depends(get_editable_run), or saves
+    only inside editable_run_in_its_turn, for each route-module function that
+    saves a run."""
+    return {fn.name: _depends_on(fn, "get_editable_run") or _saves_only_in_its_turn(fn)
+            for fn in _functions() if _saves_a_run(fn)}
 
 
 class TestTheTurnIsTakenWhereTheRunIsLoaded:
@@ -104,10 +123,22 @@ class TestEveryRunSaverHasTheTurn:
         assert sorted(name for name in NO_TURN if savers[name]) == []
 
     def test_a_route_that_reads_without_a_turn_saves_nothing(self):
-        readers = [fn.name for fn in _functions() if _depends_on(fn, "get_editable_run_to_read")]
-        assert sorted(readers) == ["list_worklists", "preview_index_fill", "preview_paste",
-                                   "preview_worklist"]
-        assert [name for name in readers if name in _savers()] == []
+        """Or saves only in the turn it takes itself, after the LIMS answer."""
+        readers = {fn.name: fn for fn in _functions() if _depends_on(fn, "get_editable_run_to_read")}
+        assert sorted(readers) == ["import_worklist_samples", "list_worklists", "preview_index_fill",
+                                   "preview_paste", "preview_worklist"]
+        assert [name for name, fn in readers.items()
+                if _saves_a_run(fn) and not _saves_only_in_its_turn(fn)] == []
+
+    def test_a_save_outside_the_turn_it_takes_is_seen(self):
+        """Control: a save after the with block does not count as in its turn."""
+        fn = ast.parse(
+            "def f(run=Depends(get_editable_run_to_read)):\n"
+            "    with editable_run_in_its_turn(run.id, ctx, request) as run:\n"
+            "        pass\n"
+            "    with saving_run(run, ctx, request):\n"
+            "        pass\n").body[0]
+        assert _saves_a_run(fn) and not _saves_only_in_its_turn(fn)
 
     def test_the_scan_finds_the_editing_routes(self):
         """Control: the scan reaches the routes it is about, and tells a
