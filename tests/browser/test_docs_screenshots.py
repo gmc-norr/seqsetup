@@ -1270,12 +1270,21 @@ def test_admin_audit_trail(demo_page, base_url, demo):
     # the picture the same (newest first, one per event).
     # Two Mark Readys each asked twice (color balance, then the lanes
     # without samples), so each left two run.status.denied rows.
+    # An archive is run.archived (review 2026-10-28), so it is not among them.
     replace_text(table, r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} [A-Z]{3,4}", [
-        "2026-03-10 10:17:04 CET", "2026-03-10 10:16:41 CET", "2026-03-10 10:16:39 CET",
+        "2026-03-10 10:16:41 CET", "2026-03-10 10:16:39 CET",
         "2026-03-10 10:16:38 CET", "2026-03-10 10:15:52 CET", "2026-03-10 10:15:20 CET",
         "2026-03-10 10:15:18 CET", "2026-03-10 10:15:17 CET", "2026-03-10 10:11:30 CET"])
     replace_text(table, r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
-                 ["3f2b8c1e-5a47-4d0e-9b6a-7c1d2e8f4a60"] * 8)
+                 ["3f2b8c1e-5a47-4d0e-9b6a-7c1d2e8f4a60"] * 7)
+    # Each Mark Ready names its files' record ids (random) and checksums (the
+    # report's carry the time it was made): fixed examples, two Readys of
+    # four files each.
+    import hashlib
+    replace_text(table, r"\b[0-9a-f]{64}\b",
+                 [hashlib.sha256(f"example file {k}".encode()).hexdigest() for k in range(8)])
+    replace_text(table, r"\b[0-9a-f]{32}\b",
+                 [hashlib.md5(f"example record {k}".encode()).hexdigest() for k in range(8)])
     snap(page, "admin/audit-trail", table, region=page.locator("#audit-page"))
 
 
