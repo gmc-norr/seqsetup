@@ -325,6 +325,9 @@ runs. **Neither is ever invented.**
 * The two **CSV** shapes carry no name and no version at all, so a CSV upload
   needs both boxes filled in. Before, the kit took the upload's filename
   without its ending and the version ``1.0``.
+* A version is **stored as it is written**: ``2`` stays ``2``. Before, an
+  uploaded SeqSetup YAML or CSV stored ``2`` as ``2.0`` while a sync, and the
+  **Kit version** box, kept ``2`` -- one file became two kits.
 * The form's boxes follow the same rules as the file's keys and are
   **refused, never cut**, each named in the refusal: **Kit name**, **Kit
   version**, **Kit description**, **Comments**, **Adapter Read 1**, **Adapter Read 2**, **Default Index1 Override**, **Default Index2 Override**,

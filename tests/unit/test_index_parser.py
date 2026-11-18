@@ -546,8 +546,8 @@ IndexSequences:
         assert sync_kit.name == "Sync Kit"
         assert illumina_kit.name == "Illumina Kit"
 
-    def test_version_normalization(self):
-        """Test that version is normalized (e.g., '1' becomes '1.0')."""
+    def test_a_one_number_version_is_kept_as_written(self):
+        """'1' stays '1': the upload once stored it as '1.0'."""
         yaml_content = """
 name: "Kit"
 version: "1"
@@ -559,20 +559,7 @@ index_pairs:
       sequence: "ATCG"
 """
         kit = IndexParser.parse_from_content(yaml_content, "kit.yaml")
-        assert kit.version == "1.0"
-
-
-class TestSemanticVersionValidation:
-    """Tests for semantic version validation."""
-
-    def test_normalize_version(self):
-        """Test version normalization."""
-        from seqsetup.services.index_parser import normalize_version
-
-        assert normalize_version("1") == "1.0"
-        assert normalize_version("1.0") == "1.0"
-        assert normalize_version("1.2.3") == "1.2.3"
-        assert normalize_version("  2  ") == "2.0"
+        assert kit.version == "1"
 
 
 def _illumina_yaml(i7: dict, i5: dict) -> str:
@@ -870,9 +857,9 @@ class TestAFileSModeMustBeTheModePicked:
 
     @pytest.mark.parametrize("written", ["1", "true", "[a]"])
     def test_a_version_of_another_kind_is_refused_not_turned_into_text(self, written):
-        """str() + normalize_version ran before the check, so version: 1 was
-        stored as "1.0" on the upload while the sync refused the same file
-        (fresh review of a382f57, P2-2)."""
+        """str() ran before the check, so version: 1 was stored on the upload
+        while the sync refused the same file (fresh review of a382f57,
+        P2-2)."""
         content = self.GOOD.replace("version: '1.0'", f"version: {written}")
 
         with pytest.raises(KitFileRefused) as refused:
@@ -880,13 +867,14 @@ class TestAFileSModeMustBeTheModePicked:
 
         assert "version" in str(refused.value)
 
-    def test_a_version_written_as_one_number_in_quotes_still_gains_its_zero(self):
-        """normalize_version stays on the upload path, after the check."""
+    def test_a_version_written_as_one_number_in_quotes_is_kept_as_written(self):
+        """The upload added ".0" to it while the sync kept the file's words,
+        so one file was two kits (review 2026-10-28, config)."""
         content = self.GOOD.replace("version: '1.0'", "version: '1'")
 
         kit = IndexParser.parse_from_content(content, "k.yaml", index_mode=IndexMode.SINGLE)
 
-        assert kit.version == "1.0"
+        assert kit.version == "1"
 
 
 class TestATsvIndexKitLineIsReadOrRefused:

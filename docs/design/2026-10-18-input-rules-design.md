@@ -920,6 +920,9 @@ without the person seeing it.**
 - `normalize_version` (`"1"` -> `"1.0"`) stays exactly where it is, on the
   upload path only, after the check: it is the builder's business, and
   changing it would change the stored identity of a kit a lab uploads.
+  **Changed 2026-11-18, on the user's word:** it is gone. The sync and the
+  Kit version box kept `"2"` while the upload stored `"2.0"`, so one file was
+  two kits (review 2026-10-28, config); a version is now stored as written.
 - **A pair's `id` keeps the name the file gave.** `IndexPair.id` is
   `f"{kit_name}_{pair_name}"` built while the file is read, and the form's name
   override is applied to `kit.name` afterwards, so a kit uploaded with a Kit
