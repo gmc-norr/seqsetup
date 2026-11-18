@@ -371,12 +371,6 @@ class TestTestConnection:
             "The server answered over an encrypted connection (TLS), and its certificate "
             "was checked. No password was checked; use Test sign-in for that."))
 
-    def test_tls_without_the_certificate_check(self, directory):
-        assert _ad(verify_ssl_cert=False).test_connection() == (True, (
-            "The server answered over an encrypted connection (TLS), but its certificate "
-            "was NOT checked (Verify certificate is off). No password was checked; use "
-            "Test sign-in for that."))
-
     def test_cleartext_opt_in_says_unencrypted(self, directory, monkeypatch):
         monkeypatch.setenv("SEQSETUP_LDAP_ALLOW_CLEARTEXT", "1")
         assert _ad(server_url="ldap://dc.example.org").test_connection() == (True, (

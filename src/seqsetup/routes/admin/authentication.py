@@ -91,7 +91,6 @@ class LDAPConfigFormModel(BaseModel):
     """
     server_url: Annotated[str, BeforeValidator(strip_and_truncate(1024))] = ""
     use_ssl: bool = False
-    verify_ssl_cert: bool = True
     base_dn: Annotated[str, BeforeValidator(strip_and_truncate(512))] = ""
     user_dn_pattern: Annotated[str, BeforeValidator(strip_and_truncate(512))] = ""
     display_name_attribute: Annotated[str, BeforeValidator(strip_and_truncate(128))] = "displayName"
@@ -183,7 +182,6 @@ def update_ldap_config(
     config.ldap_config = LDAPConfig(
         server_url=form.server_url,
         use_ssl=form.use_ssl,
-        verify_ssl_cert=form.verify_ssl_cert,
         base_dn=form.base_dn,
         user_dn_pattern=form.user_dn_pattern,
         display_name_attribute=form.display_name_attribute,

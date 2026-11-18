@@ -98,7 +98,6 @@ class LDAPConfig:
     # the bind password and user credentials over LDAPS. Admins can opt out
     # for testing against an internal CA the host doesn't yet trust, but
     # the production deployment should leave this on.
-    verify_ssl_cert: bool = True
     base_dn: str = ""  # e.g., "DC=example,DC=com"
 
     # Sign-in name pattern: "{username}@example.com" (AD) or "uid={username},ou=people,dc=example,dc=com" (LDAP)
@@ -122,7 +121,6 @@ class LDAPConfig:
         return {
             "server_url": self.server_url,
             "use_ssl": self.use_ssl,
-            "verify_ssl_cert": self.verify_ssl_cert,
             "base_dn": self.base_dn,
             "user_dn_pattern": self.user_dn_pattern,
             "display_name_attribute": self.display_name_attribute,
@@ -144,7 +142,6 @@ class LDAPConfig:
             # MongoDB documents missing this field load with verification ON
             # — the safe default. Without this match, every legacy config
             # would silently disable TLS validation.
-            verify_ssl_cert=data.get("verify_ssl_cert", True),
             base_dn=data.get("base_dn", ""),
             user_dn_pattern=data.get("user_dn_pattern", ""),
             display_name_attribute=data.get("display_name_attribute", "displayName"),

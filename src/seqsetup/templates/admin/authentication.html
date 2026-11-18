@@ -87,10 +87,6 @@
                     <input type="checkbox" name="use_ssl" {% if ldap.use_ssl %}checked{% endif %}>
                     <span>Use SSL/TLS (LDAPS)</span>
                 </label>
-                <label class="flex items-center gap-2">
-                    <input type="checkbox" name="verify_ssl_cert" {% if ldap.verify_ssl_cert %}checked{% endif %}>
-                    <span>Verify SSL certificate</span>
-                </label>
                 <div>
                     <label for="base_dn" class="block text-sm font-medium mb-1">Base DN</label>
                     <input type="text" name="base_dn" id="base_dn"

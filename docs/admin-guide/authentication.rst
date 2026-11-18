@@ -79,8 +79,6 @@ and lists what is missing. Nothing changes for anyone until then.
      - e.g. ``ldaps://dc.example.com`` or ``ldaps://dc.example.com:636``
    * - **Use SSL/TLS (LDAPS)**
      - Only for a URL without ``ldap://`` or ``ldaps://``: connect over TLS.
-   * - **Verify SSL certificate**
-     - Check the server's certificate. See the warning below.
    * - **Base DN** (required)
      - The top of your directory, e.g. ``dc=example,dc=com``
    * - **Sign-in name pattern** (required)
@@ -104,11 +102,13 @@ and lists what is missing. Nothing changes for anyone until then.
    * - **Connect Timeout (s)**, **Receive Timeout (s)**
      - 1-300 seconds each, default 10.
 
-.. warning::
-   **Verify SSL certificate** defaults to on. Turning it off lets an attacker
-   on the network read every user's password with a forged certificate.
-   Only turn it off to test against a server whose certificate the host does
-   not trust yet.
+.. note::
+   SeqSetup always checks the directory server's certificate over TLS; there
+   is no setting to turn the check off, which would let an attacker on the
+   network read every user's password with a forged certificate. A server
+   whose certificate comes from your organisation's own certificate
+   authority needs that authority added to the SeqSetup server's trusted
+   certificates.
 
 .. note::
    SeqSetup refuses an unencrypted (``ldap://``) connection unless the server
