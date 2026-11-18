@@ -315,6 +315,13 @@ def _multiline_cell_error(line_no: int) -> ValueError:
     )
 
 
+def _too_many_samples_error() -> ValueError:
+    return ValueError(
+        f"Too many samples: a run accepts a maximum of {MAX_SAMPLES_PER_RUN}. "
+        f"Reduce the worklist or split it across runs."
+    )
+
+
 def read_pasted_samples(paste_data: str) -> PasteReadResult:
     """
     Parse pasted sample data.
@@ -383,6 +390,13 @@ def read_pasted_samples(paste_data: str) -> PasteReadResult:
         cells = [cell.strip() for cell in raw]
         rows.append((line_no, [cell[:_MAX_CELL_LEN] for cell in cells]))
         long_cells[line_no] = {k for k, cell in enumerate(cells) if len(cell) > _MAX_CELL_LEN}
+        # Every non-blank row is a sample or a reason to refuse the paste, so
+        # one row more than the cap and a header can be refused now, before
+        # the rest is read: kept whole, a 10 MB paste of short lines took
+        # over 2 GB (review 2026-10-28, ingest; the user's word of
+        # 2026-11-18). A paste within the cap reads exactly as before.
+        if len(rows) > MAX_SAMPLES_PER_RUN + 1:
+            raise _too_many_samples_error()
 
     if rows and not _is_header_row(rows[0][1]):
         wide = [line_no for line_no, parts in rows if any(parts[len(_HEADERLESS_FIELDS):])]
@@ -525,13 +539,8 @@ def read_pasted_samples(paste_data: str) -> PasteReadResult:
             )
 
         if len(samples) >= MAX_SAMPLES_PER_RUN:
-            # Stop as soon as the cap is exceeded rather than materialising
-            # millions of rows from a huge paste (a DoS vector) and deferring
-            # the failure. Reject the whole import per the clinical default.
-            raise ValueError(
-                f"Too many samples: a run accepts a maximum of {MAX_SAMPLES_PER_RUN}. "
-                f"Reduce the worklist or split it across runs."
-            )
+            # Reject the whole import per the clinical default.
+            raise _too_many_samples_error()
 
         samples.append(ParsedSample(
             sample_id=sample_id,
