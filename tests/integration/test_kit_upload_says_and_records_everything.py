@@ -79,3 +79,43 @@ class TestEveryOutcomeIsAudited:
         assert len(big) > 1024 * 1024
         _upload(logged_in_client, big, kit_name="Big", kit_version="1.0")
         assert self._rows(db) == [("failure", "file_too_large")]
+
+
+class TestAnUploadWithNoFile:
+    """The guide said every upload is recorded, saved or refused. A file part
+    with no file name reached the route, which refused it with no audit row;
+    a request with no file part at all is refused before the route runs
+    (outside review of 8d8afb8, finding 9). The first is now recorded, and
+    the guide says the second is not."""
+
+    def _rows(self, db):
+        return [(row["outcome"], row["details"].get("reason"))
+                for row in db["audit_events"].find({"event": "index_kit.upload"})]
+
+    def test_a_file_part_with_no_file_name_is_recorded(self, logged_in_client, fresh_app):
+        _app, ctx, db = fresh_app
+        body = (b'--X\r\nContent-Disposition: form-data; name="index_mode"\r\n\r\nunique_dual\r\n'
+                b'--X\r\nContent-Disposition: form-data; name="index_file"; filename=""\r\n'
+                b'Content-Type: text/plain\r\n\r\n' + CSV_KIT + b'\r\n--X--\r\n')
+        answer = logged_in_client.post(
+            "/indexes/upload", content=body,
+            headers={**ORIGIN, "Content-Type": "multipart/form-data; boundary=X"})
+        assert "Please select a file to import." in answer.text, (answer.status_code, answer.text[:200])
+        assert self._rows(db) == [("failure", "no_file")]
+        assert ctx.index_kit_repo.list_all() == []
+
+    def test_a_request_with_no_file_part_is_refused_before_the_route(self, logged_in_client, fresh_app):
+        """Not an upload of anything: 422, and no row, as the guide says."""
+        from pathlib import Path
+
+        _app, ctx, db = fresh_app
+        for sent in ({"index_mode": "unique_dual"},
+                     {"index_mode": "unique_dual", "index_file": "text, not a file"}):
+            answer = logged_in_client.post("/indexes/upload", data=sent, headers=ORIGIN)
+            assert answer.status_code == 422, sent
+        assert self._rows(db) == []
+        assert ctx.index_kit_repo.list_all() == []
+        guide = " ".join((Path(__file__).resolve().parents[2] / "docs" / "admin-guide"
+                          / "index-kits.rst").read_text(encoding="utf-8").split())
+        assert "Every upload of a file is recorded" in guide
+        assert "A request that carries no file at all" in guide and "is not recorded" in guide

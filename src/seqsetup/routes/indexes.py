@@ -174,6 +174,15 @@ def upload_index_kit(
     returns an HTML error fragment on validation failure.
     """
     if not index_file or not index_file.filename:
+        # A file part with no file name: refused, and recorded as every
+        # other refusal here is (outside review of 8d8afb8, finding 9).
+        audit(
+            "index_kit.upload",
+            actor=get_username(request),
+            target="",
+            outcome="failure",
+            reason="no_file",
+        )
         return _error_fragment(request, "Please select a file to import.")
 
     MAX_INDEX_FILE_SIZE = 1 * 1024 * 1024  # 1 MB DoS guard
