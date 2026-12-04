@@ -11,6 +11,7 @@ Admin-only via router-level require_admin_dep.
 """
 
 import json
+import logging
 from datetime import datetime
 from typing import Optional
 
@@ -26,6 +27,8 @@ from ..dependencies import get_ctx, require_admin_dep
 from ..utils import sanitize_string
 from ...utils.clock import local_time
 
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     tags=["admin-deleted-runs"],
@@ -83,14 +86,28 @@ def deleted_run_page(copy_id: str, request: Request, ctx: AppContext = Depends(g
     if found is None:
         return Response(_NOT_FOUND, status_code=404)
     copy, row = found
-    run = _readable_run(copy)
-    return render(request, "admin/deleted_run.html", {
+    shown = {
         "copy": copy,
-        "run": run,
-        "stored_record": None if run else json.dumps(copy.run, indent=2, default=str),
         "shown_state": row["shown_state"],
         "shown_deleted_by": row["shown_deleted_by"],
         "deleted_when": _minute(row.get("finished_at") or row["started_at"]),
+    }
+    run = _readable_run(copy)
+    if run is not None:
+        # A kept run the models read may still hold a value the page cannot
+        # write -- a created time stored as a number -- and the page answered
+        # 500 (outside review of 1ce4689, finding 5). Whatever stops the page
+        # drawing the run, the copy opens on the stored record instead.
+        try:
+            return render(request, "admin/deleted_run.html",
+                          {**shown, "run": run, "stored_record": None})
+        except Exception:
+            logger.warning("Deleted run copy %s: the kept run could not be drawn; "
+                           "its page shows the stored record", copy.copy_id, exc_info=True)
+    return render(request, "admin/deleted_run.html", {
+        **shown,
+        "run": None,
+        "stored_record": json.dumps(copy.run, indent=2, default=str),
     })
 
 

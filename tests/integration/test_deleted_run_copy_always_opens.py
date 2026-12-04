@@ -104,3 +104,50 @@ class TestACopyWithARecordOfTheWrongShape:
         page = logged_in_client.get("/admin/deleted-runs")
         assert page.status_code == 200, what
         assert "Gone run" in html.unescape(page.text)
+
+
+UNDRAWABLE = {
+    "a created time that is a number": {"run.created_at": 5},
+    "a changed time that is a number": {"run.updated_at": 5},
+    "a created time that is a list": {"run.created_at": ["2026-01-01"]},
+    "a changed time that is true": {"run.updated_at": True},
+}
+
+
+class TestACopyTheModelsReadAndThePageCannotDraw:
+    """A created time stored as a number loads -- the model takes any value
+    that is not text for it -- and the page then failed while it wrote the
+    time: 500, though the list and the history opened (outside review of
+    1ce4689, finding 5). A kept run the page cannot draw is shown as the
+    stored record, like one the models cannot read."""
+
+    @pytest.mark.parametrize("what", list(UNDRAWABLE))
+    def test_the_models_read_it(self, fresh_app, what):
+        """Control: these are not caught where the copy is loaded."""
+        _app, ctx, db = fresh_app
+        _kept_copy(ctx, db)
+        db["deleted_runs"].update_one({"_id": "copy-1"}, {"$set": UNDRAWABLE[what]})
+        kept = db["deleted_runs"].find_one({"_id": "copy-1"})["run"]
+        assert SequencingRun.from_dict(kept).run_name == "Gone run"
+
+    @pytest.mark.parametrize("what", list(UNDRAWABLE))
+    def test_the_page_opens_and_shows_the_stored_record(self, logged_in_client, fresh_app, what):
+        _app, ctx, db = fresh_app
+        _kept_copy(ctx, db)
+        db["deleted_runs"].update_one({"_id": "copy-1"}, {"$set": UNDRAWABLE[what]})
+        page = logged_in_client.get("/admin/deleted-runs/copy-1")
+        assert page.status_code == 200, what
+        text = html.unescape(page.text)
+        assert "This version of SeqSetup cannot read this run" in text
+        assert "Gone run" in text
+        assert "PAT-1" in text
+
+    @pytest.mark.parametrize("what", list(UNDRAWABLE))
+    def test_its_history_and_the_list_open(self, logged_in_client, fresh_app, what):
+        _app, ctx, db = fresh_app
+        _kept_copy(ctx, db)
+        db["deleted_runs"].update_one({"_id": "copy-1"}, {"$set": UNDRAWABLE[what]})
+        assert logged_in_client.get("/admin/deleted-runs/copy-1/history").status_code == 200, what
+        listed = logged_in_client.get("/admin/deleted-runs")
+        assert listed.status_code == 200, what
+        assert "Gone run" in html.unescape(listed.text)
