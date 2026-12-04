@@ -10,6 +10,8 @@ record as it was kept; the history opens as before.
 
 import html
 
+import pytest
+
 from seqsetup.models.deleted_run import DeletedRun
 from seqsetup.models.sample import Sample
 from seqsetup.models.sequencing_run import InstrumentPlatform, RunCycles, RunStatus, SequencingRun
@@ -59,3 +61,46 @@ class TestACopyThisVersionReads:
         text = html.unescape(logged_in_client.get("/admin/deleted-runs/copy-1").text)
         assert "cannot read this run" not in text
         assert "NovaSeq X Series, 10B" in text
+
+
+BROKEN = {
+    "a sample that is null": {"run.samples": [None]},
+    "samples that are text": {"run.samples": "PAT-1"},
+    "a sample that is a number": {"run.samples": [7]},
+    "cycles that are a number": {"run.run_cycles": 5},
+    "a status that is a list": {"run.status": ["archived"]},
+    "lanes that are a number": {"run.samples.0.lanes": 3},
+}
+
+
+class TestACopyWithARecordOfTheWrongShape:
+    """Whatever stops this version reading the kept run, the copy opens: a
+    null among its samples raised an error the page did not expect, and the
+    page and the history answered 500 (outside review of 8d8afb8, finding 8)."""
+
+    @pytest.mark.parametrize("what", list(BROKEN))
+    def test_the_page_opens_and_shows_the_stored_record(self, logged_in_client, fresh_app, what):
+        _app, ctx, db = fresh_app
+        _kept_copy(ctx, db)
+        db["deleted_runs"].update_one({"_id": "copy-1"}, {"$set": BROKEN[what]})
+        page = logged_in_client.get("/admin/deleted-runs/copy-1")
+        assert page.status_code == 200, what
+        text = html.unescape(page.text)
+        assert "This version of SeqSetup cannot read this run" in text
+        assert "Gone run" in text
+
+    @pytest.mark.parametrize("what", list(BROKEN))
+    def test_its_history_opens(self, logged_in_client, fresh_app, what):
+        _app, ctx, db = fresh_app
+        _kept_copy(ctx, db)
+        db["deleted_runs"].update_one({"_id": "copy-1"}, {"$set": BROKEN[what]})
+        assert logged_in_client.get("/admin/deleted-runs/copy-1/history").status_code == 200, what
+
+    @pytest.mark.parametrize("what", list(BROKEN))
+    def test_the_list_still_opens_and_names_it(self, logged_in_client, fresh_app, what):
+        _app, ctx, db = fresh_app
+        _kept_copy(ctx, db)
+        db["deleted_runs"].update_one({"_id": "copy-1"}, {"$set": BROKEN[what]})
+        page = logged_in_client.get("/admin/deleted-runs")
+        assert page.status_code == 200, what
+        assert "Gone run" in html.unescape(page.text)

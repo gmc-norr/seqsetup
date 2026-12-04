@@ -44,13 +44,17 @@ def _minute(iso: Optional[str]) -> str:
 
 
 def _readable_run(copy: DeletedRun) -> Optional[SequencingRun]:
-    """The kept run, or None when this version's models refuse it (an
+    """The kept run, or None when this version's models cannot read it (an
     instrument a later release no longer knows): its page and history then
     answered 500, though the copy is the record of a run that is gone
-    (review 2026-10-28, ui-pages)."""
+    (review 2026-10-28, ui-pages). Whatever the error: a null among the
+    samples raised one that was not in the list caught here, and the two
+    pages answered 500 again (outside review of 8d8afb8, finding 8). The
+    page shows the stored record as it was kept instead, and changes
+    nothing."""
     try:
         return SequencingRun.from_dict(copy.run)
-    except (ValueError, KeyError, TypeError):
+    except Exception:
         return None
 
 
