@@ -115,3 +115,92 @@ def test_the_flag_is_set_only_on_the_document_that_was_compared(fresh_app):
         del repo.collection.update_one
     assert not repo.get().ldap_tested
     assert repo.get().ldap_config.admin_group_dn == "cn=seqsetup-admins,dc=example,dc=com"
+
+
+def _with_a_write_landing_first(repo, write, times=1):
+    """Make ``write`` land between mark_ldap_tested's read and its own
+    write, for the first ``times`` writes. Returns how many it tried."""
+    real_update = repo.collection.update_one
+    tried = []
+
+    def lands_first(match, change, *args, **kwargs):
+        tried.append(match)
+        if len(tried) <= times:
+            write(real_update)
+        return real_update(match, change, *args, **kwargs)
+
+    repo.collection.update_one = lands_first
+    return tried
+
+
+def _stored_ldap_settings(repo):
+    tested = repo.get()
+    tested.ldap_config.server_url = "ldaps://dc.example.com"
+    repo.save(tested)
+    assert not repo.get().ldap_tested
+    return tested
+
+
+def test_two_tests_at_once_are_both_recorded(fresh_app):
+    """Both read the stored settings before either writes. The first sets
+    the flag; the second's write named the settings whole, the flag as it
+    was read included, so it matched nothing and a passed test of unchanged
+    settings said they had changed (outside review of 1ce4689, finding 4)."""
+    _app, ctx, _db = fresh_app
+    repo = ctx.auth_config_repo
+    tested = _stored_ldap_settings(repo)
+
+    def the_other_test_records_first(update):
+        assert update({"_id": "auth_config"},
+                      {"$set": {"config.ldap_tested": True}}).modified_count == 1
+
+    _with_a_write_landing_first(repo, the_other_test_records_first)
+    try:
+        assert repo.mark_ldap_tested(tested) is True
+    finally:
+        del repo.collection.update_one
+    assert repo.get().ldap_tested
+    assert repo.get().ldap_config.server_url == "ldaps://dc.example.com"
+
+
+def test_a_save_of_something_the_test_did_not_test_is_no_change(fresh_app):
+    """Only the sign-in method and the directory settings are what a test
+    tested; a write of anything else meanwhile is kept, and the test is
+    recorded."""
+    _app, ctx, _db = fresh_app
+    repo = ctx.auth_config_repo
+    tested = _stored_ldap_settings(repo)
+    assert repo.get().allow_local_fallback is True
+
+    def local_fallback_is_switched_off(update):
+        update({"_id": "auth_config"}, {"$set": {"config.allow_local_fallback": False}})
+
+    _with_a_write_landing_first(repo, local_fallback_is_switched_off)
+    try:
+        assert repo.mark_ldap_tested(tested) is True
+    finally:
+        del repo.collection.update_one
+    assert repo.get().ldap_tested
+    assert repo.get().allow_local_fallback is False
+
+
+def test_writes_that_never_stop_landing_end_the_wait(fresh_app):
+    """Control: the read-compare-write is tried a few times, not for ever;
+    then the test is not recorded and says to run it again."""
+    _app, ctx, _db = fresh_app
+    repo = ctx.auth_config_repo
+    tested = _stored_ldap_settings(repo)
+    flips = []
+
+    def local_fallback_flips(update):
+        flips.append(1)
+        update({"_id": "auth_config"},
+               {"$set": {"config.allow_local_fallback": len(flips) % 2 == 0}})
+
+    tried = _with_a_write_landing_first(repo, local_fallback_flips, times=10**6)
+    try:
+        assert repo.mark_ldap_tested(tested) is False
+    finally:
+        del repo.collection.update_one
+    assert 1 < len(tried) <= 10
+    assert not repo.get().ldap_tested
