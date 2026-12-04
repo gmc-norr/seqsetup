@@ -70,7 +70,12 @@ The event name says what happened. The main groups are:
   ``config_sync_unfinished`` (a config sync had not finished writing; see
   :ref:`config-sync`) or ``settings_changed_during_export`` (a sync, a kit,
   an instrument switch, or another run's Mark Ready refused for changed
-  profiles, came while Mark Ready ran),
+  profiles, came while Mark Ready ran), ``run_deleted_during_export`` (the
+  run was deleted while Mark Ready wrote the exports) or
+  ``run_changed_before_save`` (another change to the run was saved just
+  before Mark Ready's own save; the run stays a Draft) -- a refusal that
+  comes after export files were written lists their record ids in
+  ``export_files``,
   every ``sample.`` change (added, edited,
   deleted, index assigned or cleared, and the bulk actions), and
   ``template.`` changes. ``run.deleted`` says whether a copy was kept

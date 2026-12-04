@@ -257,8 +257,9 @@ def get_stderr_handler() -> logging.Handler:
     Without it a ``seqsetup.*`` line reached nothing lasting: the buffer above
     is 2,000 entries that a restart or Clear Logs empties, the root logger has
     no handler in a container, and because ``seqsetup`` *has* one Python's
-    last-resort stderr is never used. CLAUDE.md says of Mark Ready's two
-    ConflictError paths that "the log line is the record" (review OPSDOCS-1).
+    last-resort stderr is never used. CLAUDE.md said of Mark Ready's two
+    ConflictError paths, which then wrote no audit row, that "the log line is
+    the record" (review OPSDOCS-1).
     """
     global _stderr_handler
     if _stderr_handler is None:

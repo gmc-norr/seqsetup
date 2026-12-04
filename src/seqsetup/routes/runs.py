@@ -1214,6 +1214,17 @@ def update_status(
         fingerprint_initial = _export_input_fingerprint(run)
         fresh = ctx.run_repo.get_by_id(run.id)
         if fresh is None:
+            # The files are written and nothing will name them: this row
+            # does (outside review of 8d8afb8, finding 3).
+            audit(
+                "run.status.denied",
+                actor=get_username(request),
+                target=run.id,
+                outcome="denied",
+                reason="run_deleted_during_export",
+                attempted_status=new_status.value,
+                **_files_left(new_exports),
+            )
             raise ConflictError(
                 f"Run {run.id} was deleted while its exports were being "
                 "generated. The Mark Ready transition has been refused."
@@ -1317,6 +1328,21 @@ def update_status(
                 run.sheet_targets = {}
     except ReadyDocumentTooBig as too_big:
         return _ready_document_refusal(request, run, too_big.size, new_exports)
+    except ConflictError:
+        # The save lost the run's version check (or the run went) after the
+        # last read above. The run stays a Draft; the files written for it
+        # were named only in a log line (outside review of 8d8afb8, finding 3).
+        if new_status == RunStatus.READY:
+            audit(
+                "run.status.denied",
+                actor=get_username(request),
+                target=run.id,
+                outcome="denied",
+                reason="run_changed_before_save",
+                attempted_status=new_status.value,
+                **_files_left(new_exports),
+            )
+        raise
     if new_status == RunStatus.READY:
         edit_locks.release(ctx.edit_lock_repo, run.id)
     elif new_status == RunStatus.DRAFT:
