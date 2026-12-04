@@ -26,9 +26,9 @@ does not read the run -- so a run whose record this version cannot read (see
 deletions. Such a run is listed as any other run that is still there: with
 no row, because its delete did not finish.
 
-Opening one row's details does read that row's own copy of the run. If that
-copy holds something this version cannot read, the details page fails while
-the list keeps working; send the run id to whoever maintains your SeqSetup.
+Opening one row's details does read that row's own copy of the run. A copy
+holding something this version cannot read, or cannot show, still opens:
+see :ref:`one-deleted-run`.
 
 .. figure:: /_static/screenshots/admin/deleted-runs.png
    :alt: The Deleted runs page: a table with one deleted run, showing its status when deleted, its number of samples, who created and who deleted it, when, and its state, with the table outlined.
@@ -56,6 +56,8 @@ changed or deleted this run at the same moment…", and the run stays as it
 is. The :doc:`audit-trail` records every try as ``run.deleted`` or
 ``run.delete.failed``.
 
+.. _one-deleted-run:
+
 One deleted run
 ---------------
 
@@ -63,7 +65,8 @@ Select a run's name to see the copy: its description, status when deleted,
 instrument and flowcell, who created and last changed it, who deleted it
 and when, its Sample IDs, and its change history. A copy holding a value
 this version of SeqSetup no longer accepts -- an instrument a later release
-does not know, say -- still opens: the page says so and shows the run's
+does not know, say -- or one the page cannot show -- a time stored as a
+number -- still opens: the page says so and shows the run's
 record exactly as it was kept, with its change history below.
 
 .. figure:: /_static/screenshots/admin/deleted-run.png

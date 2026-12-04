@@ -117,8 +117,66 @@ class TestAnUploadWithNoFile:
         assert ctx.index_kit_repo.list_all() == []
         guide = " ".join((Path(__file__).resolve().parents[2] / "docs" / "admin-guide"
                           / "index-kits.rst").read_text(encoding="utf-8").split())
-        assert "Every upload of a file is recorded" in guide
-        assert "A request that carries no file at all" in guide and "is not recorded" in guide
+        assert "Every upload SeqSetup starts to check is recorded" in guide
+        assert "no file at all, text where the file should be" in guide
+
+
+class TestARequestRefusedBeforeTheKitChecks:
+    """The guide said every upload of a file is recorded. A good kit file
+    sent with one of the form's boxes as a file part is refused before the
+    route runs, 422, with no row; so is a request over the 2 MB every request
+    is held to, 413 (outside review of 1ce4689, finding 6). Neither is read,
+    and the guide now says which requests are recorded: the ones SeqSetup
+    starts to check."""
+
+    def _rows(self, db):
+        return [(row["outcome"], row["details"].get("reason"))
+                for row in db["audit_events"].find({"event": "index_kit.upload"})]
+
+    def test_a_good_file_with_a_box_sent_as_a_file_is_not_recorded(self, logged_in_client, fresh_app):
+        _app, ctx, db = fresh_app
+        answer = logged_in_client.post(
+            "/indexes/upload", data={"index_mode": "unique_dual", "kit_version": "1.0"},
+            files={"index_file": ("k.csv", CSV_KIT, "text/csv"),
+                   "kit_name": ("name.txt", b"K", "text/plain")},
+            headers=ORIGIN)
+        assert answer.status_code == 422, answer.text[:200]
+        assert self._rows(db) == []
+        assert ctx.index_kit_repo.list_all() == []
+
+    def test_the_same_file_with_its_boxes_as_text_is_recorded(self, logged_in_client, fresh_app):
+        """Control: the request above fails for its form, not for its file."""
+        _app, ctx, db = fresh_app
+        _upload(logged_in_client, CSV_KIT, kit_name="K", kit_version="1.0")
+        assert self._rows(db) == [("success", None)]
+        assert [kit.kit_id for kit in ctx.index_kit_repo.list_all()] == ["K:1.0"]
+
+    def test_a_request_over_the_request_limit_is_not_recorded(self, logged_in_client, fresh_app):
+        _app, ctx, db = fresh_app
+        too_big = CSV_KIT + b"#" * (2 * 1024 * 1024)
+        answer = logged_in_client.post(
+            "/indexes/upload", data={"index_mode": "unique_dual"},
+            files={"index_file": ("k.csv", too_big, "text/csv")}, headers=ORIGIN)
+        assert answer.status_code == 413, answer.text[:200]
+        assert self._rows(db) == []
+        assert ctx.index_kit_repo.list_all() == []
+
+    def test_a_file_over_its_own_cap_and_under_that_limit_is_recorded(self, logged_in_client, fresh_app):
+        _app, ctx, db = fresh_app
+        over_the_cap = CSV_KIT + b"#" * (1024 * 1024 + 1)
+        answer = _upload(logged_in_client, over_the_cap, kit_name="K", kit_version="1.0")
+        assert "File too large" in answer.text, answer.text[:200]
+        assert self._rows(db) == [("failure", "file_too_large")]
+
+    def test_the_guide_says_which_requests_are_not_recorded(self):
+        from pathlib import Path
+
+        guide = " ".join((Path(__file__).resolve().parents[2] / "docs" / "admin-guide"
+                          / "index-kits.rst").read_text(encoding="utf-8").split())
+        assert "Every upload of a file is recorded" not in guide
+        assert "A request refused before those checks is **not recorded**" in guide
+        assert "a file where one of the form's boxes should be" in guide
+        assert "``Content Too Large``" in guide
 
 
 class TestAKitStoredWithAnAddedZero:

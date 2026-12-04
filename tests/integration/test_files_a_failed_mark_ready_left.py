@@ -11,6 +11,9 @@ missing is the trail to it.
 
 import logging
 
+import pytest
+from starlette.testclient import TestClient
+
 from .conftest import mark_ready
 from .test_export_files_own_records import ORIGIN, records, seed_run
 from .test_export_write_failures import _fail_on
@@ -175,3 +178,119 @@ class TestTheRunChangedOrWentAfterTheFilesWereWritten:
             e.details for e in ctx.audit_event_repo.search(limit=20,
                                                            event_prefix="run.status.denied")]
         assert sorted(event.details.get("export_files", [])) == left
+
+
+def _denials(ctx, run_id) -> list:
+    """The run's refusal reasons, without the two questions ``mark_ready``
+    answers on the way (each is asked, and recorded, before any file)."""
+    return [event.details.get("reason")
+            for event in ctx.audit_event_repo.search(limit=50, event_prefix="run.status.denied")
+            if event.target == run_id
+            and not event.details.get("reason", "").endswith("_unconfirmed")]
+
+
+# Each step Mark Ready takes between writing the files and saving the run:
+# (the object that holds it, its name).
+STEPS_AFTER_THE_FILES = {
+    "reading the run again": lambda ctx, runs: (ctx.run_repo, "get_by_id"),
+    "reading the instrument's switch": lambda ctx, runs: (ctx.instrument_definition_repo, "get_by_name"),
+    "checking the edit lock": lambda ctx, runs: (ctx.edit_lock_repo, "touch"),
+    "reading the sync's note": lambda ctx, runs: (ctx.profile_sync_config_repo, "writing_note"),
+    "putting the files on the run": lambda ctx, runs: (runs, "_set_ready_fields"),
+    "saving the run": lambda ctx, runs: (ctx.run_repo, "save"),
+}
+
+
+def _fails_once_the_files_are_written(monkeypatch, ctx, step) -> dict:
+    """Make ``step`` raise, but only after ``write_exports`` has returned.
+    Returns the switch: set ``on`` to False to have the step work again."""
+    from seqsetup.routes import runs
+
+    switch = {"on": False, "raised": 0}
+    real_write = runs.write_exports
+
+    def write_then_arm(*args, **kwargs):
+        written = real_write(*args, **kwargs)
+        switch["on"] = True
+        return written
+
+    holder, name = STEPS_AFTER_THE_FILES[step](ctx, runs)
+    real_step = getattr(holder, name)
+
+    def step_or_error(*args, **kwargs):
+        if switch["on"]:
+            switch["raised"] += 1
+            raise RuntimeError("the server went away")
+        return real_step(*args, **kwargs)
+
+    monkeypatch.setattr(runs, "write_exports", write_then_arm)
+    monkeypatch.setattr(holder, name, step_or_error)
+    return switch
+
+
+class TestAnErrorAfterTheFilesWereWritten:
+    """A refusal after the files names them in its audit row; an error did
+    not. A database error at the last save answered 500 and left five files
+    no audit row named (outside review of 1ce4689, finding 6). Whatever
+    fails between the files being written and the run being saved as Ready
+    now writes one row that names them."""
+
+    @pytest.mark.parametrize("step", list(STEPS_AFTER_THE_FILES))
+    def test_the_audit_row_names_every_file_written(self, logged_in_client, fresh_app,
+                                                    monkeypatch, step):
+        from seqsetup.models.sequencing_run import RunStatus
+
+        _app, ctx, _db = fresh_app
+        run_id = seed_run(ctx, "left-error")
+        switch = _fails_once_the_files_are_written(monkeypatch, ctx, step)
+        client = TestClient(logged_in_client.app, base_url="http://testserver",
+                            raise_server_exceptions=False, cookies=logged_in_client.cookies)
+
+        answer = mark_ready(client, run_id, ORIGIN)
+
+        switch["on"] = False
+        assert switch["raised"] == 1, step
+        assert answer.status_code == 500, (step, answer.text[:300])
+        assert ctx.run_repo.get_by_id(run_id).status == RunStatus.DRAFT
+        left = sorted(r["_id"] for r in records(ctx, run_id))
+        assert len(left) == 5, left
+        assert _denials(ctx, run_id) == ["failed_after_export_files_written"], step
+        event = _denial(ctx, run_id, "failed_after_export_files_written")
+        assert event.outcome == "denied"
+        assert event.details["attempted_status"] == "ready"
+        assert sorted(event.details["export_files"]) == left
+
+    def test_a_refusal_that_wrote_its_own_row_gets_no_second_one(
+            self, logged_in_client, fresh_app, monkeypatch):
+        """Control: one row for one refused Mark Ready."""
+        from .test_mark_ready_edit_during_export import _after_the_exports
+
+        _app, ctx, _db = fresh_app
+        run_id = seed_run(ctx, "left-one-row")
+        _after_the_exports(
+            monkeypatch, lambda: ctx.run_repo.collection.delete_one({"_id": run_id}))
+
+        assert mark_ready(logged_in_client, run_id, ORIGIN).status_code == 409
+        assert _denials(ctx, run_id) == ["run_deleted_during_export"]
+
+    def test_an_error_that_left_no_file_writes_no_such_row(
+            self, logged_in_client, fresh_app, monkeypatch):
+        """Control: back to Draft writes no file, so its failed save names
+        none."""
+        from seqsetup.models.sequencing_run import RunStatus
+
+        _app, ctx, _db = fresh_app
+        run_id = seed_run(ctx, "left-nothing")
+        assert mark_ready(logged_in_client, run_id, ORIGIN).status_code == 200
+        assert ctx.run_repo.get_by_id(run_id).status == RunStatus.READY
+
+        def save_fails(run):
+            raise RuntimeError("the server went away")
+
+        monkeypatch.setattr(ctx.run_repo, "save", save_fails)
+        client = TestClient(logged_in_client.app, base_url="http://testserver",
+                            raise_server_exceptions=False, cookies=logged_in_client.cookies)
+        answer = client.post(f"/runs/{run_id}/status/draft", headers=ORIGIN)
+
+        assert answer.status_code == 500, answer.text[:300]
+        assert _denials(ctx, run_id) == []

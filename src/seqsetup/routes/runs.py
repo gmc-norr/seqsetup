@@ -802,6 +802,34 @@ def _files_left(manifest: dict) -> dict:
 
 
 @contextmanager
+def _naming_the_files_if_it_fails(request: Request, run_id: str, new_status: RunStatus,
+                                  written: dict):
+    """Around every step between the files being written and the run saved.
+    A refusal there writes its own audit row, which names the files; an
+    error wrote none, so a database error at the last save answered 500 and
+    left five files only a log line named (outside review of 1ce4689,
+    finding 6). An error raised here writes the row first and then goes on
+    to its handler as before. Without files -- every other transition --
+    nothing is written."""
+    try:
+        yield
+    except (ConflictError, InstrumentRecordError, SyncedInstrumentsUnusable):
+        raise       # a refusal: its own row names the files
+    except Exception:
+        if written:
+            audit(
+                "run.status.denied",
+                actor=get_username(request),
+                target=run_id,
+                outcome="denied",
+                reason="failed_after_export_files_written",
+                attempted_status=new_status.value,
+                **_files_left(written),
+            )
+        raise
+
+
+@contextmanager
 def _denied_if_instruments_unusable(request: Request, run: SequencingRun, new_status: RunStatus,
                                     written: Optional[dict] = None):
     """Mark Ready stops when the synced instrument records cannot be used:
@@ -1202,147 +1230,150 @@ def update_status(
                 status_code=500,
             )
 
-    # On DRAFT→READY, re-fetch the run right before save so the optimistic-
-    # lock token reflects the freshest version. Export generation above
-    # took multiple seconds; without this refresh, any unrelated touch
-    # during that window (background sync, another tab) turns the user's
-    # multi-second action into a 409. The fingerprint comparison ensures
-    # we only carry forward exports onto fresh state if the fresh state
-    # would have produced byte-identical exports — anything that affects
-    # export output is refused with a specific message instead.
-    if new_status == RunStatus.READY:
-        fingerprint_initial = _export_input_fingerprint(run)
-        fresh = ctx.run_repo.get_by_id(run.id)
-        if fresh is None:
-            # The files are written and nothing will name them: this row
-            # does (outside review of 8d8afb8, finding 3).
-            audit(
-                "run.status.denied",
-                actor=get_username(request),
-                target=run.id,
-                outcome="denied",
-                reason="run_deleted_during_export",
-                attempted_status=new_status.value,
-                **_files_left(new_exports),
-            )
-            raise ConflictError(
-                f"Run {run.id} was deleted while its exports were being "
-                "generated. The Mark Ready transition has been refused."
-            )
-        if _export_input_fingerprint(fresh) != fingerprint_initial:
-            audit(
-                "run.status.denied",
-                actor=get_username(request),
-                target=run.id,
-                outcome="denied",
-                reason="concurrent_edit_during_export",
-                attempted_status=new_status.value,
-                **_files_left(new_exports),
-            )
-            raise ConflictError(
-                "This run was edited by another user (or session) while its "
-                "exports were being generated. The Mark Ready transition was "
-                "refused so the saved snapshot would not reflect stale state. "
-                "Refresh the page and try again."
-            )
-        # Same content, possibly newer token — adopt the fresh instance.
-        run = fresh
-
-        # The instrument may have been switched off while the exports were
-        # being generated. Read the switch from the database, not the
-        # in-process cache (spec 2026-09-28 group 1c, F27, review P2).
-        with _denied_if_instruments_unusable(
-                request, run, new_status, new_exports), reading_synced_records():
-            definition = ctx.instrument_definition_repo.get_by_name(run.instrument_platform.value)
-        if definition is not None and not definition.enabled:
-            audit(
-                "run.status.denied",
-                actor=get_username(request),
-                target=run.id,
-                outcome="denied",
-                reason="instrument_disabled_during_export",
-                attempted_status=new_status.value,
-                **_files_left(new_exports),
-            )
-            raise ConflictError(
-                f"{run.instrument_platform.value} was disabled by an administrator "
-                "while the exports were being generated. The run is still a Draft. "
-                "Pick another instrument in Run Setup."
-            )
-
-    if new_status == RunStatus.READY:
-        # The exports took seconds: someone may have taken over meanwhile
-        # (review P3-2, 2026-10-13). Only the editor marks the run Ready.
-        try:
-            edit_locks.require(ctx.edit_lock_repo, run.id, get_username(request))
-        except EditLockRefused as e:
-            audit(
-                "run.status.denied",
-                actor=get_username(request),
-                target=run.id,
-                outcome="denied",
-                reason="edit_lock_lost",
-                attempted_status=new_status.value,
-                **_files_left(new_exports),
-            )
-            raise ConflictError(str(e))
-        # A sync may have started writing while the exports were made.
-        _refused_while_a_sync_is_writing(request, run, ctx, new_status, new_exports)
-        if validation_inputs_version() != inputs_at_start:
-            audit(
-                "run.status.denied",
-                actor=get_username(request),
-                target=run.id,
-                outcome="denied",
-                reason="settings_changed_during_export",
-                attempted_status=new_status.value,
-                **_files_left(new_exports),
-            )
-            raise ConflictError(_SETTINGS_CHANGED_DURING_EXPORT)
-
-    # A Ready record that will not fit is refused here rather than by the
-    # driver with a bare 500 after the full export time (F6).
-    try:
-        with saving_run(run, ctx, request):
-            run.status = new_status
-            if new_status == RunStatus.READY:
-                _set_ready_fields(run, new_exports, validation_result,
-                                  new_i5_direction, new_ss_v2, stored_v1)
-                # Everything the Ready run will carry is on it now: measure it
-                # again before saving_run saves (it was measured before the
-                # files with a stand-in manifest), and refuse rather than let
-                # the driver answer DocumentTooLarge with a bare 500 (F6).
-                document_size = _ready_document_size(run)
-                if document_size > _MAX_RUN_DOCUMENT - _RUN_DOCUMENT_MARGIN:
-                    raise ReadyDocumentTooBig(document_size)
-            elif new_status == RunStatus.DRAFT:
-                # READY→DRAFT puts the run back into the editable pool. Clear
-                # pre-generated exports so a subsequent re-promotion never
-                # adopts blobs from before the edit cycle that brought the
-                # run back to DRAFT. READY→ARCHIVED retains the exports —
-                # archived runs are read-only snapshots whose exports must
-                # remain accessible via the API surface.
-                run.exports = {}
-                run.samplesheet_v1_withheld = ""
-                run.test_versions_used = []
-                run.sheet_targets = {}
-    except ReadyDocumentTooBig as too_big:
-        return _ready_document_refusal(request, run, too_big.size, new_exports)
-    except ConflictError:
-        # The save lost the run's version check (or the run went) after the
-        # last read above. The run stays a Draft; the files written for it
-        # were named only in a log line (outside review of 8d8afb8, finding 3).
+    # From here to the save every way out but the Ready run names the files
+    # just written: a refusal in its own audit row, an error in this one's.
+    with _naming_the_files_if_it_fails(request, run.id, new_status, new_exports):
+        # On DRAFT→READY, re-fetch the run right before save so the optimistic-
+        # lock token reflects the freshest version. Export generation above
+        # took multiple seconds; without this refresh, any unrelated touch
+        # during that window (background sync, another tab) turns the user's
+        # multi-second action into a 409. The fingerprint comparison ensures
+        # we only carry forward exports onto fresh state if the fresh state
+        # would have produced byte-identical exports — anything that affects
+        # export output is refused with a specific message instead.
         if new_status == RunStatus.READY:
-            audit(
-                "run.status.denied",
-                actor=get_username(request),
-                target=run.id,
-                outcome="denied",
-                reason="run_changed_before_save",
-                attempted_status=new_status.value,
-                **_files_left(new_exports),
-            )
-        raise
+            fingerprint_initial = _export_input_fingerprint(run)
+            fresh = ctx.run_repo.get_by_id(run.id)
+            if fresh is None:
+                # The files are written and nothing will name them: this row
+                # does (outside review of 8d8afb8, finding 3).
+                audit(
+                    "run.status.denied",
+                    actor=get_username(request),
+                    target=run.id,
+                    outcome="denied",
+                    reason="run_deleted_during_export",
+                    attempted_status=new_status.value,
+                    **_files_left(new_exports),
+                )
+                raise ConflictError(
+                    f"Run {run.id} was deleted while its exports were being "
+                    "generated. The Mark Ready transition has been refused."
+                )
+            if _export_input_fingerprint(fresh) != fingerprint_initial:
+                audit(
+                    "run.status.denied",
+                    actor=get_username(request),
+                    target=run.id,
+                    outcome="denied",
+                    reason="concurrent_edit_during_export",
+                    attempted_status=new_status.value,
+                    **_files_left(new_exports),
+                )
+                raise ConflictError(
+                    "This run was edited by another user (or session) while its "
+                    "exports were being generated. The Mark Ready transition was "
+                    "refused so the saved snapshot would not reflect stale state. "
+                    "Refresh the page and try again."
+                )
+            # Same content, possibly newer token — adopt the fresh instance.
+            run = fresh
+
+            # The instrument may have been switched off while the exports were
+            # being generated. Read the switch from the database, not the
+            # in-process cache (spec 2026-09-28 group 1c, F27, review P2).
+            with _denied_if_instruments_unusable(
+                    request, run, new_status, new_exports), reading_synced_records():
+                definition = ctx.instrument_definition_repo.get_by_name(run.instrument_platform.value)
+            if definition is not None and not definition.enabled:
+                audit(
+                    "run.status.denied",
+                    actor=get_username(request),
+                    target=run.id,
+                    outcome="denied",
+                    reason="instrument_disabled_during_export",
+                    attempted_status=new_status.value,
+                    **_files_left(new_exports),
+                )
+                raise ConflictError(
+                    f"{run.instrument_platform.value} was disabled by an administrator "
+                    "while the exports were being generated. The run is still a Draft. "
+                    "Pick another instrument in Run Setup."
+                )
+
+        if new_status == RunStatus.READY:
+            # The exports took seconds: someone may have taken over meanwhile
+            # (review P3-2, 2026-10-13). Only the editor marks the run Ready.
+            try:
+                edit_locks.require(ctx.edit_lock_repo, run.id, get_username(request))
+            except EditLockRefused as e:
+                audit(
+                    "run.status.denied",
+                    actor=get_username(request),
+                    target=run.id,
+                    outcome="denied",
+                    reason="edit_lock_lost",
+                    attempted_status=new_status.value,
+                    **_files_left(new_exports),
+                )
+                raise ConflictError(str(e))
+            # A sync may have started writing while the exports were made.
+            _refused_while_a_sync_is_writing(request, run, ctx, new_status, new_exports)
+            if validation_inputs_version() != inputs_at_start:
+                audit(
+                    "run.status.denied",
+                    actor=get_username(request),
+                    target=run.id,
+                    outcome="denied",
+                    reason="settings_changed_during_export",
+                    attempted_status=new_status.value,
+                    **_files_left(new_exports),
+                )
+                raise ConflictError(_SETTINGS_CHANGED_DURING_EXPORT)
+
+        # A Ready record that will not fit is refused here rather than by the
+        # driver with a bare 500 after the full export time (F6).
+        try:
+            with saving_run(run, ctx, request):
+                run.status = new_status
+                if new_status == RunStatus.READY:
+                    _set_ready_fields(run, new_exports, validation_result,
+                                      new_i5_direction, new_ss_v2, stored_v1)
+                    # Everything the Ready run will carry is on it now: measure it
+                    # again before saving_run saves (it was measured before the
+                    # files with a stand-in manifest), and refuse rather than let
+                    # the driver answer DocumentTooLarge with a bare 500 (F6).
+                    document_size = _ready_document_size(run)
+                    if document_size > _MAX_RUN_DOCUMENT - _RUN_DOCUMENT_MARGIN:
+                        raise ReadyDocumentTooBig(document_size)
+                elif new_status == RunStatus.DRAFT:
+                    # READY→DRAFT puts the run back into the editable pool. Clear
+                    # pre-generated exports so a subsequent re-promotion never
+                    # adopts blobs from before the edit cycle that brought the
+                    # run back to DRAFT. READY→ARCHIVED retains the exports —
+                    # archived runs are read-only snapshots whose exports must
+                    # remain accessible via the API surface.
+                    run.exports = {}
+                    run.samplesheet_v1_withheld = ""
+                    run.test_versions_used = []
+                    run.sheet_targets = {}
+        except ReadyDocumentTooBig as too_big:
+            return _ready_document_refusal(request, run, too_big.size, new_exports)
+        except ConflictError:
+            # The save lost the run's version check (or the run went) after the
+            # last read above. The run stays a Draft; the files written for it
+            # were named only in a log line (outside review of 8d8afb8, finding 3).
+            if new_status == RunStatus.READY:
+                audit(
+                    "run.status.denied",
+                    actor=get_username(request),
+                    target=run.id,
+                    outcome="denied",
+                    reason="run_changed_before_save",
+                    attempted_status=new_status.value,
+                    **_files_left(new_exports),
+                )
+            raise
     if new_status == RunStatus.READY:
         edit_locks.release(ctx.edit_lock_repo, run.id)
     elif new_status == RunStatus.DRAFT:

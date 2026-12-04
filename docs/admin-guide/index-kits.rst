@@ -206,18 +206,27 @@ Before a kit is saved, SeqSetup checks, in order:
    page instead of the list, and that page lists the warning above the
    kit's details every time it is opened.
 
-Every upload of a file is recorded on the :doc:`audit-trail`, saved or
-refused. A refusal is recorded under the reason it was refused for:
+Every upload SeqSetup starts to check is recorded on the
+:doc:`audit-trail`, saved or refused. A refusal is recorded under the
+reason it was refused for:
 ``no_file`` (a file with no file name),
 ``file_too_large`` (1), ``binary_content`` (2), ``kit_checks_failed`` (4),
 ``kit_exists`` (5), ``kit_file_problems``, ``repeated_names``,
 ``columns_not_read``, ``kit_names_nothing`` or ``kit_mode_differs`` for
 the rules below, or ``form_box_refused`` for a value typed in the form; a
-file that fails to **parse** (3) is recorded with no reason. A request that
-carries no file at all -- the form sent by a program without its file, or
-with text where the file should be -- is answered ``Validation error``
-before any check runs and is not recorded: nothing was uploaded. The page
-itself does not send the form until a file is chosen.
+file that fails to **parse** (3) is recorded with no reason.
+
+A request refused before those checks is **not recorded** as an upload,
+whatever it carried; nothing of it is read or stored:
+
+* One that does not fit the form -- no file at all, text where the file
+  should be, or a file where one of the form's boxes should be -- is
+  answered ``Validation error`` (422). Only a program sends one: the page
+  does not send the form until a file is chosen, and sends every box as
+  text.
+* One of more than 2 MB in all is answered ``Content Too Large`` (413), as
+  on every page, before its file is looked at. A file over the 1 MB cap in
+  a request under that is recorded as ``file_too_large``.
 
 .. note::
    A rejected upload never partially saves. Nothing is added to the kit

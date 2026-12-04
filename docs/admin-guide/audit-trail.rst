@@ -73,9 +73,13 @@ The event name says what happened. The main groups are:
   profiles, came while Mark Ready ran), ``run_deleted_during_export`` (the
   run was deleted while Mark Ready wrote the exports) or
   ``run_changed_before_save`` (another change to the run was saved just
-  before Mark Ready's own save; the run stays a Draft) -- a refusal that
+  before Mark Ready's own save; the run stays a Draft) or
+  ``failed_after_export_files_written`` (an error, not a refusal, between
+  writing the export files and saving the run: the answer is a server
+  error and the run stays a Draft) -- a refusal or error that
   comes after export files were written lists their record ids in
-  ``export_files``,
+  ``export_files``; when that row itself cannot be saved, because the
+  database is what failed, the container log still names them,
   every ``sample.`` change (added, edited,
   deleted, index assigned or cleared, and the bulk actions), and
   ``template.`` changes. ``run.deleted`` says whether a copy was kept
