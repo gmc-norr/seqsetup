@@ -8,7 +8,7 @@ import hashlib
 import json
 import logging
 from dataclasses import dataclass
-from typing import Annotated, Optional
+from typing import Annotated, Any, Optional
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from starlette.datastructures import FormData
@@ -48,7 +48,7 @@ from ..services.sample_api import name_list
 from ..services.sample_parser import parse_pasted_samples, read_pasted_samples
 from ..services.versioned_tests import offered_tests
 from ..templating import render, templates
-from .dependencies import (editable_run_in_its_turn, get_ctx, get_editable_run,
+from .dependencies import (get_ctx, get_editable_run, get_editable_run_after,
                            get_editable_run_to_read, saving_run, submitted_form,
                            submitted_form_with_parts_up_to)
 from .utils import (
@@ -1195,78 +1195,112 @@ def preview_worklist(
 # ---------------------------------------------------------------------------
 
 
-@router.post("/runs/{run_id}/samples/fetch-worklist", response_class=HTMLResponse)
-def import_worklist_samples(
+@dataclass
+class _AskedWorklist:
+    """What the import has before its turn: its refusal, or the worksheet's
+    rows as the LIMS gave them and the lanes the request sent."""
+    refusal: Optional[Response] = None
+    worklist_id: str = ""
+    lanes: Optional[list] = None
+    api_config: Any = None
+    rows: Any = None
+
+
+def _asked_worklist(
     request: Request,
     run: SequencingRun = Depends(get_editable_run_to_read),
     ctx: AppContext = Depends(get_ctx),
     worklist_id: Annotated[str, Form()] = "",
-    plan: Annotated[str, Form()] = "",
     lanes: Annotated[Optional[list[str]], Form()] = None,
-    context: str = "",
-) -> Response:
-    """POST /runs/{run_id}/samples/fetch-worklist — import samples from a worklist.
-
-    The preview's Import button posts the worksheet and the preview's plan
-    signature in the form body. The import fetches the worksheet again and
-    saves only when its plan is the one the preview showed (outside review
-    of 7f858e0, finding 2). A refusal goes to the error banner and leaves the
-    samples section as it was (spec 2026-10-10 later list slice 2, §2)."""
-    run_id = run.id
-
+) -> _AskedWorklist:
+    """The import's slow step, a dep that ``get_editable_run_after`` runs
+    before the run's turn is taken: the LIMS is asked holding no turn, so the
+    person's own saves do not wait on it (review 2026-10-28, concurrency; the
+    user's choice of 2026-11-18). It saves nothing, and ``run`` here is the
+    run before the turn: the import checks again on the run it gets in it."""
+    def refused(text: str) -> _AskedWorklist:
+        return _AskedWorklist(refusal=_banner_only(request, [{"text": text, "kind": "error"}]))
 
     if not worklist_id:
-        return _banner_only(request, [{"text": "No worklist selected.", "kind": "error"}])
+        return refused("No worklist selected.")
 
-    # The preview's lanes, sent back by its Import button; they are part of
-    # the plan compared below.
+    # A selection already wrong is refused before the LIMS is asked.
     picked_lanes, why_not = _picked_lanes(lanes, run)
     if picked_lanes is None:
-        return _banner_only(request, [{"text": why_not, "kind": "error"}])
+        return refused(why_not)
 
     from ..services.sample_api import fetch_worklist_samples
 
     api_config = ctx.sample_api_config
     if not api_config.enabled or not api_config.base_url:
-        return _banner_only(request, [{"text": "Sample API is not enabled or base URL is not configured.", "kind": "error"}])
+        return refused("Sample API is not enabled or base URL is not configured.")
 
-    # The LIMS is asked holding no turn, so the person's own saves do not
-    # wait on it; the turn is taken after, for the plan and the save (review
-    # 2026-10-28, concurrency; the user's choice of 2026-11-18).
     success, message, raw_data = fetch_worklist_samples(api_config, worklist_id)
     if not success:
-        return _banner_only(request, [{"text": f"Failed to fetch worklist samples: {message}", "kind": "error"}])
+        return refused(f"Failed to fetch worklist samples: {message}")
+    return _AskedWorklist(worklist_id=worklist_id, lanes=lanes, api_config=api_config, rows=raw_data)
 
-    with editable_run_in_its_turn(run.id, ctx, request) as run:
-        try:
-            new_samples, skipped_duplicates = _plan_worklist_import(
-                run, raw_data, api_config, worklist_id, picked_lanes)
-        except ValueError as e:
-            return _banner_only(request, [{"text": f"Worklist import rejected: {e}", "kind": "error"}])
 
-        if not new_samples and not skipped_duplicates:
-            return _banner_only(request, [{"text": "No valid samples found in worklist.", "kind": "warning"}])
+@router.post("/runs/{run_id}/samples/fetch-worklist", response_class=HTMLResponse)
+def import_worklist_samples(
+    request: Request,
+    run_and_asked: tuple = Depends(get_editable_run_after(_asked_worklist)),
+    ctx: AppContext = Depends(get_ctx),
+    plan: Annotated[str, Form()] = "",
+    context: str = "",
+) -> Response:
+    """POST /runs/{run_id}/samples/fetch-worklist — import samples from a worklist.
 
-        if not plan:
-            return _banner_only(request, [{"text": _IMPORT_NEEDS_A_PREVIEW, "kind": "error"}])
-        if plan != _worklist_plan_signature(worklist_id, new_samples, skipped_duplicates):
-            return _banner_only(
-                request, [{"text": _CHANGED_SINCE_THE_PREVIEW, "kind": "error"}], status_code=409)
+    The preview's Import button posts the worksheet and the preview's plan
+    signature in the form body. The import fetches the worksheet again
+    (``_asked_worklist``, before its turn) and saves only when its plan is
+    the one the preview showed (outside review of 7f858e0, finding 2). A
+    refusal goes to the error banner and leaves the samples section as it
+    was (spec 2026-10-10 later list slice 2, §2)."""
+    run, asked = run_and_asked
+    if asked.refusal is not None:
+        return asked.refusal
+    run_id = run.id
+    worklist_id, api_config, raw_data = asked.worklist_id, asked.api_config, asked.rows
 
-        added_count = len(new_samples)
-        if added_count > 0:
-            with saving_run(run, ctx, request):
-                for sample in new_samples:
-                    run.add_sample(sample)
-            audit(
-                "sample.worklist_imported",
-                actor=get_username(request),
-                target=run_id,
-                worklist_id=worklist_id,
-                added_count=added_count,
-                skipped_duplicates_count=len(skipped_duplicates),
-                lanes=",".join(str(n) for n in picked_lanes),
-            )
+    # The preview's lanes, sent back by its Import button; they are part of
+    # the plan compared below. Checked against the run as it is in the turn:
+    # a flowcell picked in another tab while the LIMS was asked may have
+    # fewer lanes, and the lanes checked before that were saved (outside
+    # review of 8d8afb8, finding 1).
+    picked_lanes, why_not = _picked_lanes(asked.lanes, run)
+    if picked_lanes is None:
+        return _banner_only(request, [{"text": why_not, "kind": "error"}])
+
+    try:
+        new_samples, skipped_duplicates = _plan_worklist_import(
+            run, raw_data, api_config, worklist_id, picked_lanes)
+    except ValueError as e:
+        return _banner_only(request, [{"text": f"Worklist import rejected: {e}", "kind": "error"}])
+
+    if not new_samples and not skipped_duplicates:
+        return _banner_only(request, [{"text": "No valid samples found in worklist.", "kind": "warning"}])
+
+    if not plan:
+        return _banner_only(request, [{"text": _IMPORT_NEEDS_A_PREVIEW, "kind": "error"}])
+    if plan != _worklist_plan_signature(worklist_id, new_samples, skipped_duplicates):
+        return _banner_only(
+            request, [{"text": _CHANGED_SINCE_THE_PREVIEW, "kind": "error"}], status_code=409)
+
+    added_count = len(new_samples)
+    if added_count > 0:
+        with saving_run(run, ctx, request):
+            for sample in new_samples:
+                run.add_sample(sample)
+        audit(
+            "sample.worklist_imported",
+            actor=get_username(request),
+            target=run_id,
+            worklist_id=worklist_id,
+            added_count=added_count,
+            skipped_duplicates_count=len(skipped_duplicates),
+            lanes=",".join(str(n) for n in picked_lanes),
+        )
 
     messages: list[dict] = []
     if added_count == 0:
