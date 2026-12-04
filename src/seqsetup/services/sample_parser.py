@@ -335,7 +335,13 @@ def _most_rows_read() -> int:
     itself, and a paste that fit the cap but for two rows with no Sample ID
     was told "Too many samples", no longer which rows to fix (outside review
     of 8d8afb8, finding 6). Up to this many rows a paste is read whole and
-    gets the answer it always got. Read at call time, as the cap is."""
+    gets the answer it always got. Read at call time, as the cap is.
+
+    This bounds the rows kept, not the memory they take: a paste of wide
+    rows is still read whole up to the request's size limit (a 9 MiB one
+    peaked near 240 MiB in the outside review of 1ce4689's probe, against
+    175 MiB with the cap itself as the bound). A hard memory limit would
+    need a bound of its own, or a reader that keeps no rows."""
     return 2 * MAX_SAMPLES_PER_RUN + 1
 
 
