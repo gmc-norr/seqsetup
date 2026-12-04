@@ -332,7 +332,11 @@ runs. **Neither is ever invented.**
   without its ending and the version ``1.0``.
 * A version is **stored as it is written**: ``2`` stays ``2``. Before, an
   uploaded SeqSetup YAML or CSV stored ``2`` as ``2.0`` while a sync, and the
-  **Kit version** box, kept ``2`` -- one file became two kits.
+  **Kit version** box, kept ``2`` -- one file became two kits. A kit uploaded
+  before that change keeps the version it was stored with (``2.0``), and a
+  name and version are compared as they are written, so uploading the same
+  file again stores a second kit, ``2``, beside it. Delete the older kit
+  first if only one is wanted.
 * The form's boxes follow the same rules as the file's keys and are
   **refused, never cut**, each named in the refusal: **Kit name**, **Kit
   version**, **Kit description**, **Comments**, **Adapter Read 1**, **Adapter Read 2**, **Default Index1 Override**, **Default Index2 Override**,

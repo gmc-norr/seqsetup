@@ -119,3 +119,42 @@ class TestAnUploadWithNoFile:
                           / "index-kits.rst").read_text(encoding="utf-8").split())
         assert "Every upload of a file is recorded" in guide
         assert "A request that carries no file at all" in guide and "is not recorded" in guide
+
+
+class TestAKitStoredWithAnAddedZero:
+    """Before 8d8afb8 an uploaded ``version: "2"`` was stored as ``2.0``. A
+    name and version are compared as written, so the same file uploaded
+    again is a second kit, ``2`` (outside review of 8d8afb8, finding 4).
+    Nothing is in production with such a kit, so nothing is converted; the
+    guide says what happens."""
+
+    KIT = (b"name: Lab Kit\n"
+           b'version: "2"\n'
+           b"index_mode: single\n"
+           b"i7_indexes:\n"
+           b"  - name: A1\n"
+           b"    sequence: ACGTACGT\n")
+
+    def test_the_same_file_again_is_a_second_kit_and_the_guide_says_so(
+            self, logged_in_client, fresh_app):
+        from pathlib import Path
+
+        from seqsetup.models.index import IndexMode
+        from seqsetup.services.index_parser import IndexParser
+
+        _app, ctx, _db = fresh_app
+        older = IndexParser.parse_from_content(self.KIT.decode(), "lab.yaml",
+                                               index_mode=IndexMode.SINGLE)
+        older.version = "2.0"          # as the upload stored it then
+        ctx.index_kit_repo.save(older)
+
+        answer = logged_in_client.post(
+            "/indexes/upload", data={"index_mode": "single"},
+            files={"index_file": ("lab.yaml", self.KIT, "text/plain")}, headers=ORIGIN)
+
+        assert answer.headers.get("HX-Redirect"), answer.text[:300]
+        assert sorted(kit.kit_id for kit in ctx.index_kit_repo.list_all()) == [
+            "Lab Kit:2", "Lab Kit:2.0"]
+        guide = " ".join((Path(__file__).resolve().parents[2] / "docs" / "admin-guide"
+                          / "index-kits.rst").read_text(encoding="utf-8").split())
+        assert "uploading the same file again stores a second kit" in guide
