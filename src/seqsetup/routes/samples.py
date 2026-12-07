@@ -1198,12 +1198,13 @@ def preview_worklist(
 @dataclass
 class _AskedWorklist:
     """What the import has before its turn: its refusal, or the worksheet's
-    rows as the LIMS gave them and the lanes the request sent."""
+    rows as the LIMS gave them and the lanes and plan the request sent."""
     refusal: Optional[Response] = None
     worklist_id: str = ""
     lanes: Optional[list] = None
     api_config: Any = None
     rows: Any = None
+    plan: str = ""
 
 
 def _asked_worklist(
@@ -1212,12 +1213,15 @@ def _asked_worklist(
     ctx: AppContext = Depends(get_ctx),
     worklist_id: Annotated[str, Form()] = "",
     lanes: Annotated[Optional[list[str]], Form()] = None,
+    plan: Annotated[str, Form()] = "",
 ) -> _AskedWorklist:
     """The import's slow step, a dep that ``get_editable_run_after`` runs
     before the run's turn is taken: the LIMS is asked holding no turn, so the
     person's own saves do not wait on it (review 2026-10-28, concurrency; the
     user's choice of 2026-11-18). It saves nothing, and ``run`` here is the
-    run before the turn: the import checks again on the run it gets in it."""
+    run before the turn: the import checks again on the run it gets in it.
+    It takes the plan too, so a malformed form is refused (422) before the
+    LIMS is asked, not after (outside review of 1ce4689, finding 3)."""
     def refused(text: str) -> _AskedWorklist:
         return _AskedWorklist(refusal=_banner_only(request, [{"text": text, "kind": "error"}]))
 
@@ -1238,7 +1242,8 @@ def _asked_worklist(
     success, message, raw_data = fetch_worklist_samples(api_config, worklist_id)
     if not success:
         return refused(f"Failed to fetch worklist samples: {message}")
-    return _AskedWorklist(worklist_id=worklist_id, lanes=lanes, api_config=api_config, rows=raw_data)
+    return _AskedWorklist(worklist_id=worklist_id, lanes=lanes, api_config=api_config,
+                          rows=raw_data, plan=plan)
 
 
 @router.post("/runs/{run_id}/samples/fetch-worklist", response_class=HTMLResponse)
@@ -1246,7 +1251,6 @@ def import_worklist_samples(
     request: Request,
     run_and_asked: tuple = Depends(get_editable_run_after(_asked_worklist)),
     ctx: AppContext = Depends(get_ctx),
-    plan: Annotated[str, Form()] = "",
     context: str = "",
 ) -> Response:
     """POST /runs/{run_id}/samples/fetch-worklist — import samples from a worklist.
@@ -1262,6 +1266,7 @@ def import_worklist_samples(
         return asked.refusal
     run_id = run.id
     worklist_id, api_config, raw_data = asked.worklist_id, asked.api_config, asked.rows
+    plan = asked.plan
 
     # The preview's lanes, sent back by its Import button; they are part of
     # the plan compared below. Checked against the run as it is in the turn:

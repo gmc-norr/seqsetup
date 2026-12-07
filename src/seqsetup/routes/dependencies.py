@@ -148,9 +148,17 @@ def get_editable_run_after(slow_step: Callable) -> Callable:
     waited for a worker while the import held one and waited for the turn,
     until the import's wait ran out (outside review of 8d8afb8, finding 2).
     Here nothing waits for a turn while it holds a worker -- the order every
-    other edit keeps."""
+    other edit keeps.
+
+    A slow step whose answer has a ``refusal`` that is not None will save
+    nothing, so it takes no turn: a LIMS error waited behind a running save
+    and was lost to the generic "still being saved" 409 (outside review of
+    1ce4689, finding 1)."""
 
     async def turn_after(run_id: str, found=Depends(slow_step)) -> AsyncIterator:
+        if getattr(found, "refusal", None) is not None:
+            yield found
+            return
         try:
             async with run_turns.turn(run_id):
                 yield found

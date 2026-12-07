@@ -271,3 +271,94 @@ def test_the_import_holds_no_worker_while_it_waits_for_the_turn(
     stored = ctx.run_repo.get_by_id(RUN)
     assert [s.sample_id for s in stored.samples] == ["PAT1", "P1"]
     assert stored.samples[0].barcode_mismatches_index1 == 0
+
+
+def _preview_plan(client, monkeypatch):
+    def lims(url, api_key=""):
+        return [{"sample_id": "P1", "test_id": "WGS"}] if "/worksheets/" in url else [{"id": "W1"}]
+    monkeypatch.setattr(sample_api_module, "_api_get", lims)
+    shown = client.get(f"/runs/{RUN}/samples/preview-worklist",
+                       params={"worklist_id": "W1", "lanes": ["1"]}).text
+    return re.search(r'name="plan" value="([^"]*)"', shown).group(1)
+
+
+def test_a_refusal_before_the_turn_is_shown_while_a_save_holds_it(
+        logged_in_client, fresh_app, monkeypatch):
+    """The LIMS answers with an error while a row save holds the turn. The
+    import has nothing to save, so it takes no turn and shows the LIMS's
+    error. It queued for the turn and answered the generic 'still being
+    saved' 409 once its wait ran out (outside review of 1ce4689, finding 1)."""
+    _app, ctx, _db = fresh_app
+    _setup(ctx, monkeypatch)
+    plan = _preview_plan(logged_in_client, monkeypatch)
+    monkeypatch.setattr(sample_api_module, "fetch_worklist_samples",
+                        lambda cfg, wid: (False, "LIMS is down", None))
+    held, release = threading.Event(), threading.Event()
+    real_save = ctx.run_repo.save
+
+    def slow_save(run):
+        held.set()
+        release.wait(30)
+        return real_save(run)
+
+    monkeypatch.setattr(ctx.run_repo, "save", slow_save)
+    monkeypatch.setattr(run_turns, "TURN_WAIT_SECONDS", 0.5)
+    out = {}
+    row = threading.Thread(target=lambda: out.setdefault("row", logged_in_client.post(
+        f"/runs/{RUN}/samples/s1/settings",
+        data={"barcode_mismatches_index1": "0", "target_setting": "1"}, headers=ORIGIN)))
+    with logged_in_client:
+        row.start()
+        assert held.wait(20)
+        answer = logged_in_client.post(f"/runs/{RUN}/samples/fetch-worklist",
+                                       data={"worklist_id": "W1", "plan": plan, "lanes": ["1"]},
+                                       headers=ORIGIN)
+        release.set()
+        row.join(30)
+    assert answer.status_code == 400
+    assert "Failed to fetch worklist samples: LIMS is down" in answer.text
+    assert out["row"].status_code == 200
+    assert [s.sample_id for s in ctx.run_repo.get_by_id(RUN).samples] == ["PAT1"]
+
+
+def test_a_plan_sent_as_a_file_is_refused_before_the_lims_is_asked(
+        logged_in_client, fresh_app, monkeypatch):
+    """The plan is a form field the import reads before it asks the LIMS:
+    a file in its place was refused 422 only after the LIMS had been asked
+    (outside review of 1ce4689, finding 3)."""
+    _app, ctx, _db = fresh_app
+    _setup(ctx, monkeypatch)
+    _preview_plan(logged_in_client, monkeypatch)
+    asked = []
+
+    def fetch(cfg, wid):
+        asked.append(wid)
+        return True, "", [{"sample_id": "P1", "test_id": "WGS"}]
+
+    monkeypatch.setattr(sample_api_module, "fetch_worklist_samples", fetch)
+    answer = logged_in_client.post(f"/runs/{RUN}/samples/fetch-worklist",
+                                   data={"worklist_id": "W1", "lanes": ["1"]},
+                                   files={"plan": ("p.txt", b"x", "text/plain")}, headers=ORIGIN)
+    assert answer.status_code == 422
+    assert asked == []
+    assert [s.sample_id for s in ctx.run_repo.get_by_id(RUN).samples] == ["PAT1"]
+
+
+def test_a_plan_sent_as_text_still_asks_the_lims_once(logged_in_client, fresh_app, monkeypatch):
+    """Control for the test above: the same request with the plan as text."""
+    _app, ctx, _db = fresh_app
+    _setup(ctx, monkeypatch)
+    plan = _preview_plan(logged_in_client, monkeypatch)
+    asked = []
+
+    def fetch(cfg, wid):
+        asked.append(wid)
+        return True, "", [{"sample_id": "P1", "test_id": "WGS"}]
+
+    monkeypatch.setattr(sample_api_module, "fetch_worklist_samples", fetch)
+    answer = logged_in_client.post(f"/runs/{RUN}/samples/fetch-worklist",
+                                   data={"worklist_id": "W1", "plan": plan, "lanes": ["1"]},
+                                   headers=ORIGIN)
+    assert answer.status_code == 200
+    assert asked == ["W1"]
+    assert [s.sample_id for s in ctx.run_repo.get_by_id(RUN).samples] == ["PAT1", "P1"]
