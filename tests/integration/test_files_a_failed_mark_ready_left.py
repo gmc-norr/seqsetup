@@ -285,6 +285,7 @@ class TestAnErrorAfterTheFilesWereWritten:
 
         assert mark_ready(logged_in_client, run_id, ORIGIN).status_code == 409
         assert _denials(ctx, run_id) == ["run_deleted_during_export"]
+        assert _unknown_outcomes(ctx, run_id) == []
 
     def test_an_error_that_left_no_file_writes_no_such_row(
             self, logged_in_client, fresh_app, monkeypatch):
@@ -307,6 +308,7 @@ class TestAnErrorAfterTheFilesWereWritten:
 
         assert answer.status_code == 500, answer.text[:300]
         assert _denials(ctx, run_id) == []
+        assert _unknown_outcomes(ctx, run_id) == []
 
 
 class TestASaveTheDatabaseAppliedButDidNotConfirm:
