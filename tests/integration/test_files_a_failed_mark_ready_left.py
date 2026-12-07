@@ -357,7 +357,7 @@ class TestAnErrorAfterTheReadySave:
     """Mark Ready saved the run, then freeing its edit lock failed: the
     answer was 500 and the run Ready, with no row saying it went Ready
     (outside review of 5e657ee, finding 2). The success row is written
-    before the edit lock is freed."""
+    even when freeing or granting the edit lock fails."""
 
     def test_the_success_row_is_written(self, logged_in_client, fresh_app, monkeypatch):
         from seqsetup.models.sequencing_run import RunStatus
@@ -381,6 +381,89 @@ class TestAnErrorAfterTheReadySave:
         assert event.details["to_status"] == "ready"
         assert _denials(ctx, run_id) == []
         assert _unknown_outcomes(ctx, run_id) == []
+
+    def test_an_error_granting_the_lock_on_back_to_draft_still_writes_the_row(
+            self, logged_in_client, fresh_app, monkeypatch):
+        from seqsetup.models.sequencing_run import RunStatus
+        from seqsetup.routes import runs
+
+        _app, ctx, _db = fresh_app
+        run_id = seed_run(ctx, "left-grant")
+        assert mark_ready(logged_in_client, run_id, ORIGIN).status_code == 200
+
+        def grant_fails(*args, **kwargs):
+            raise RuntimeError("the server went away")
+
+        monkeypatch.setattr(runs.edit_locks, "grant", grant_fails)
+        client = TestClient(logged_in_client.app, base_url="http://testserver",
+                            raise_server_exceptions=False, cookies=logged_in_client.cookies)
+
+        answer = client.post(f"/runs/{run_id}/status/draft", headers=ORIGIN)
+
+        assert answer.status_code == 500, answer.text[:300]
+        assert ctx.run_repo.get_by_id(run_id).status == RunStatus.DRAFT
+        assert sorted(event.details["to_status"] for event in _status_changes(ctx, run_id)) == [
+            "draft", "ready"]
+
+
+def _another_session_acts_while_the_row_is_written(monkeypatch, ctx, run_id, to_status, act):
+    """Hold the status row's write until ``act`` has run: another session's
+    step that lands after this request saved the run."""
+    from seqsetup.routes import runs
+
+    real_audit = runs.audit
+
+    def audit_after_the_other_session(event, **details):
+        if (event == "run.status.changed" and details.get("target") == run_id
+                and details.get("to_status") == to_status):
+            act()
+        return real_audit(event, **details)
+
+    monkeypatch.setattr(runs, "audit", audit_after_the_other_session)
+
+
+class TestALaterLockIsNotUndone:
+    """The status row was moved before the edit lock was freed or granted.
+    A slow row write then let a newer lock land first, and the older request
+    deleted it (Ready) or replaced it (back to Draft) (outside review of
+    4f97744, finding 1). The lock is handled first; the row is written even
+    when that fails."""
+
+    def test_a_draft_lock_taken_meanwhile_survives_mark_ready(
+            self, logged_in_client, fresh_app, monkeypatch):
+        from seqsetup.models.user import User, UserRole
+        from seqsetup.services import edit_locks
+
+        _app, ctx, _db = fresh_app
+        run_id = seed_run(ctx, "later-lock-ready")
+        bob = User(username="bob", display_name="Bob", role=UserRole.STANDARD)
+        _another_session_acts_while_the_row_is_written(
+            monkeypatch, ctx, run_id, "ready",
+            lambda: edit_locks.grant(ctx.edit_lock_repo, run_id, bob))
+
+        assert mark_ready(logged_in_client, run_id, ORIGIN).status_code == 200
+
+        holder = ctx.edit_lock_repo.get(run_id)
+        assert holder is not None and holder.username == "bob"
+
+    def test_a_take_over_meanwhile_survives_back_to_draft(
+            self, logged_in_client, fresh_app, monkeypatch):
+        from seqsetup.models.user import User, UserRole
+        from seqsetup.services import edit_locks
+
+        _app, ctx, _db = fresh_app
+        run_id = seed_run(ctx, "later-lock-draft")
+        assert mark_ready(logged_in_client, run_id, ORIGIN).status_code == 200
+        bob = User(username="bob", display_name="Bob", role=UserRole.STANDARD)
+        _another_session_acts_while_the_row_is_written(
+            monkeypatch, ctx, run_id, "draft",
+            lambda: edit_locks.take_over(ctx.edit_lock_repo, run_id, bob))
+
+        answer = logged_in_client.post(f"/runs/{run_id}/status/draft", headers=ORIGIN)
+
+        assert answer.status_code in (200, 303), answer.text[:300]
+        holder = ctx.edit_lock_repo.get(run_id)
+        assert holder is not None and holder.username == "bob"
 
 
 class TestASizeRefusalWhoseAnswerFails:

@@ -1386,37 +1386,41 @@ def update_status(
     if too_big_size is not None:
         return _ready_document_refusal(request, run, too_big_size, new_exports)
 
-    # The row first: the run is saved, and an error freeing or granting the
-    # edit lock answered 500 with no row saying it changed (outside review
-    # of 5e657ee, finding 2).
-    audit(
-        # An archive is run.archived whichever button made it: the dashboard's
-        # writes that, and the guide lists run.status.changed for Mark Ready
-        # and back to Draft (review 2026-10-28, lifecycle).
-        "run.archived" if new_status == RunStatus.ARCHIVED else "run.status.changed",
-        actor=get_username(request),
-        target=run.id,
-        from_status=previous_status,
-        to_status=new_status.value,
-        **({"color_balance_accepted_lanes": color_balance_lanes} if color_balance_lanes else {}),
-        **({"lanes_without_samples_accepted": empty_lanes} if empty_lanes else {}),
-        # The exact test versions, kept after READY→DRAFT clears the run's
-        # copy (spec 2026-10-07 group A4, §3).
-        **({"test_versions": run.test_versions_used} if new_status == RunStatus.READY else {}),
-        # The files it made Ready, by record id and SHA-256: Return to Draft
-        # clears the manifest, and nothing permanent then said which records
-        # the run served (review 2026-10-28, lifecycle).
-        **({"exports": {kind: {"id": entry["id"], "sha256": entry["sha256"]}
-                        for kind, entry in run.exports.items()}}
-           if new_status == RunStatus.READY else {}),
-    )
-    if new_status == RunStatus.READY:
-        edit_locks.release(ctx.edit_lock_repo, run.id)
-    elif new_status == RunStatus.DRAFT:
-        # Whoever sends it back to Draft edits it first.
-        user = request.scope.get("auth")
-        if user:
-            edit_locks.grant(ctx.edit_lock_repo, run.id, user)
+    # The lock first, then the row, in a finally: a row written before the
+    # lock let a newer lock land while it was written, and this request then
+    # deleted or replaced it (outside review of 4f97744, finding 1); an error
+    # freeing or granting the lock still leaves the row saying the run
+    # changed (outside review of 5e657ee, finding 2).
+    try:
+        if new_status == RunStatus.READY:
+            edit_locks.release(ctx.edit_lock_repo, run.id)
+        elif new_status == RunStatus.DRAFT:
+            # Whoever sends it back to Draft edits it first.
+            user = request.scope.get("auth")
+            if user:
+                edit_locks.grant(ctx.edit_lock_repo, run.id, user)
+    finally:
+        audit(
+            # An archive is run.archived whichever button made it: the dashboard's
+            # writes that, and the guide lists run.status.changed for Mark Ready
+            # and back to Draft (review 2026-10-28, lifecycle).
+            "run.archived" if new_status == RunStatus.ARCHIVED else "run.status.changed",
+            actor=get_username(request),
+            target=run.id,
+            from_status=previous_status,
+            to_status=new_status.value,
+            **({"color_balance_accepted_lanes": color_balance_lanes} if color_balance_lanes else {}),
+            **({"lanes_without_samples_accepted": empty_lanes} if empty_lanes else {}),
+            # The exact test versions, kept after READY→DRAFT clears the run's
+            # copy (spec 2026-10-07 group A4, §3).
+            **({"test_versions": run.test_versions_used} if new_status == RunStatus.READY else {}),
+            # The files it made Ready, by record id and SHA-256: Return to Draft
+            # clears the manifest, and nothing permanent then said which records
+            # the run served (review 2026-10-28, lifecycle).
+            **({"exports": {kind: {"id": entry["id"], "sha256": entry["sha256"]}
+                            for kind, entry in run.exports.items()}}
+               if new_status == RunStatus.READY else {}),
+        )
 
     test_profiles = offered_tests(ctx.test_profile_repo.list_all())
     index_kits = ctx.index_kit_repo.list_all()
