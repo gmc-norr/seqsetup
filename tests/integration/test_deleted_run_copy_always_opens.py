@@ -119,7 +119,9 @@ class TestACopyTheModelsReadAndThePageCannotDraw:
     that is not text for it -- and the page then failed while it wrote the
     time: 500, though the list and the history opened (outside review of
     1ce4689, finding 5). A kept run the page cannot draw is shown as the
-    stored record, like one the models cannot read."""
+    stored record, like one the models cannot read -- but saying so, not
+    that this version cannot read it: the page cannot tell a stored value
+    from a fault of its own (outside review of 5e657ee, finding 4)."""
 
     @pytest.mark.parametrize("what", list(UNDRAWABLE))
     def test_the_models_read_it(self, fresh_app, what):
@@ -138,7 +140,8 @@ class TestACopyTheModelsReadAndThePageCannotDraw:
         page = logged_in_client.get("/admin/deleted-runs/copy-1")
         assert page.status_code == 200, what
         text = html.unescape(page.text)
-        assert "This version of SeqSetup cannot read this run" in text
+        assert "This page could not draw this run" in text
+        assert "cannot read this run" not in text
         assert "Gone run" in text
         assert "PAT-1" in text
 

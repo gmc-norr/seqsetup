@@ -51,7 +51,7 @@ def test_a_setting_saved_during_a_connection_test_is_kept(logged_in_client, fres
     stored = ctx.auth_config_repo.get().ldap_config.admin_group_dn
     assert stored == "cn=seqsetup-admins,dc=example,dc=com"
     assert not ctx.auth_config_repo.get().ldap_tested
-    assert "settings were changed while the test ran" in answer["r"].text
+    assert "settings were saved again while the test ran" in answer["r"].text
 
 
 def test_a_test_with_nothing_saved_meanwhile_is_recorded(logged_in_client, fresh_app, monkeypatch):
@@ -204,3 +204,24 @@ def test_writes_that_never_stop_landing_end_the_wait(fresh_app):
         del repo.collection.update_one
     assert 1 < len(tried) <= 10
     assert not repo.get().ldap_tested
+
+
+def test_a_result_not_recorded_still_says_what_the_server_answered(
+        logged_in_client, fresh_app, monkeypatch):
+    """The flag could not be set -- the settings changed, or were saved over
+    and over until the tries ran out -- and the page said only that the
+    settings had changed, leaving out the server's own answer (outside
+    review of 5e657ee, finding 5). It now says the result was not recorded
+    because the settings were saved again, and what the server answered."""
+    _app, ctx, _db = fresh_app
+    c = logged_in_client
+    c.post("/admin/settings/auth-method", data={"auth_method": "ldap"}, headers=H)
+    assert c.post("/admin/settings/ldap", data=LDAP_FORM, headers=H).status_code == 200
+    monkeypatch.setattr(ldap_module.LDAPService, "test_connection",
+                        lambda self: (True, "Connected to dc.example.com"))
+    monkeypatch.setattr(type(ctx.auth_config_repo), "mark_ldap_tested", lambda self, tested: False)
+    answer = c.post("/admin/settings/ldap/test", headers=H)
+    assert "Connected to dc.example.com" in answer.text
+    assert "not recorded" in answer.text
+    assert "saved again while the test ran" in answer.text
+    assert not ctx.auth_config_repo.get().ldap_tested

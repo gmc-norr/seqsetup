@@ -15,9 +15,15 @@
     </dl>
     <fieldset class="config-panel">
         <legend>The run as it was kept</legend>
+        {% if draw_failed %}
+        <p class="text-sm">This page could not draw this run. The reason is in the
+            container log, under this copy's id. The record is shown below exactly as it
+            was kept.</p>
+        {% else %}
         <p class="text-sm">This version of SeqSetup cannot read this run: it holds a value
             today's version does not accept, such as an instrument it no longer knows. The
             record is shown below exactly as it was kept.</p>
+        {% endif %}
         <pre class="whitespace-pre-wrap text-xs font-mono">{{ stored_record }}</pre>
     </fieldset>
     {% else %}

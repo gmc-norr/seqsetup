@@ -233,11 +233,16 @@ def test_ldap_connection(
         # whole config saved here once wrote a narrowed Admins group, saved
         # while the server was slow to answer, back to the old one (review
         # 2026-10-28, ui-pages).
+        # Not recorded: the settings changed, or were saved over and over
+        # until the tries ran out. Both are saves made while it ran, and the
+        # server's own answer is still said (outside review of 5e657ee,
+        # finding 5).
         if success and not ctx.auth_config_repo.mark_ldap_tested(config):
             return _test_result(
                 request, False,
-                "The settings were changed while the test ran, so this result was not "
-                "recorded. Run the test again.")
+                f"The server answered: {message}. But the sign-in settings were saved "
+                "again while the test ran, so this result was not recorded. Run the "
+                "test again.")
         return _test_result(request, success, message)
     except LDAPError as e:
         return _test_result(request, False, str(e))

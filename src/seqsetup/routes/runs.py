@@ -810,7 +810,12 @@ def _naming_the_files_if_it_fails(request: Request, run_id: str, new_status: Run
     left five files only a log line named (outside review of 1ce4689,
     finding 6). An error raised here writes the row first and then goes on
     to its handler as before. Without files -- every other transition --
-    nothing is written."""
+    nothing is written.
+
+    The row is ``run.status.failed`` with the outcome ``unknown``, not a
+    refusal: an error at the save may come after the database applied it,
+    and a Ready run serving these files was recorded as denied (outside
+    review of 5e657ee, finding 1). The run's own status says which it is."""
     try:
         yield
     except (ConflictError, InstrumentRecordError, SyncedInstrumentsUnusable):
@@ -818,10 +823,10 @@ def _naming_the_files_if_it_fails(request: Request, run_id: str, new_status: Run
     except Exception:
         if written:
             audit(
-                "run.status.denied",
+                "run.status.failed",
                 actor=get_username(request),
                 target=run_id,
-                outcome="denied",
+                outcome="unknown",
                 reason="failed_after_export_files_written",
                 attempted_status=new_status.value,
                 **_files_left(written),
@@ -1232,6 +1237,10 @@ def update_status(
 
     # From here to the save every way out but the Ready run names the files
     # just written: a refusal in its own audit row, an error in this one's.
+    # The size refusal is answered after the block: an error drawing its
+    # answer wrote a second row for one attempt (outside review of 5e657ee,
+    # finding 3).
+    too_big_size = None
     with _naming_the_files_if_it_fails(request, run.id, new_status, new_exports):
         # On DRAFT→READY, re-fetch the run right before save so the optimistic-
         # lock token reflects the freshest version. Export generation above
@@ -1358,7 +1367,7 @@ def update_status(
                     run.test_versions_used = []
                     run.sheet_targets = {}
         except ReadyDocumentTooBig as too_big:
-            return _ready_document_refusal(request, run, too_big.size, new_exports)
+            too_big_size = too_big.size
         except ConflictError:
             # The save lost the run's version check (or the run went) after the
             # last read above. The run stays a Draft; the files written for it
@@ -1374,14 +1383,12 @@ def update_status(
                     **_files_left(new_exports),
                 )
             raise
-    if new_status == RunStatus.READY:
-        edit_locks.release(ctx.edit_lock_repo, run.id)
-    elif new_status == RunStatus.DRAFT:
-        # Whoever sends it back to Draft edits it first.
-        user = request.scope.get("auth")
-        if user:
-            edit_locks.grant(ctx.edit_lock_repo, run.id, user)
+    if too_big_size is not None:
+        return _ready_document_refusal(request, run, too_big_size, new_exports)
 
+    # The row first: the run is saved, and an error freeing or granting the
+    # edit lock answered 500 with no row saying it changed (outside review
+    # of 5e657ee, finding 2).
     audit(
         # An archive is run.archived whichever button made it: the dashboard's
         # writes that, and the guide lists run.status.changed for Mark Ready
@@ -1403,6 +1410,13 @@ def update_status(
                         for kind, entry in run.exports.items()}}
            if new_status == RunStatus.READY else {}),
     )
+    if new_status == RunStatus.READY:
+        edit_locks.release(ctx.edit_lock_repo, run.id)
+    elif new_status == RunStatus.DRAFT:
+        # Whoever sends it back to Draft edits it first.
+        user = request.scope.get("auth")
+        if user:
+            edit_locks.grant(ctx.edit_lock_repo, run.id, user)
 
     test_profiles = offered_tests(ctx.test_profile_repo.list_all())
     index_kits = ctx.index_kit_repo.list_all()

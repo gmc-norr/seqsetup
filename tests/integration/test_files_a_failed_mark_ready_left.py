@@ -228,12 +228,24 @@ def _fails_once_the_files_are_written(monkeypatch, ctx, step) -> dict:
     return switch
 
 
+def _unknown_outcomes(ctx, run_id) -> list:
+    return [event for event in ctx.audit_event_repo.search(limit=50, event_prefix="run.status.failed")
+            if event.target == run_id]
+
+
+def _status_changes(ctx, run_id) -> list:
+    return [event for event in ctx.audit_event_repo.search(limit=50, event_prefix="run.status.changed")
+            if event.target == run_id]
+
+
 class TestAnErrorAfterTheFilesWereWritten:
     """A refusal after the files names them in its audit row; an error did
     not. A database error at the last save answered 500 and left five files
     no audit row named (outside review of 1ce4689, finding 6). Whatever
     fails between the files being written and the run being saved as Ready
-    now writes one row that names them."""
+    now writes one row that names them. It is not a refusal: an error at the
+    save may come after the database applied it, so the row says the outcome
+    is unknown, never "denied" (outside review of 5e657ee, finding 1)."""
 
     @pytest.mark.parametrize("step", list(STEPS_AFTER_THE_FILES))
     def test_the_audit_row_names_every_file_written(self, logged_in_client, fresh_app,
@@ -254,9 +266,10 @@ class TestAnErrorAfterTheFilesWereWritten:
         assert ctx.run_repo.get_by_id(run_id).status == RunStatus.DRAFT
         left = sorted(r["_id"] for r in records(ctx, run_id))
         assert len(left) == 5, left
-        assert _denials(ctx, run_id) == ["failed_after_export_files_written"], step
-        event = _denial(ctx, run_id, "failed_after_export_files_written")
-        assert event.outcome == "denied"
+        assert _denials(ctx, run_id) == [], step
+        [event] = _unknown_outcomes(ctx, run_id)
+        assert event.outcome == "unknown"
+        assert event.details["reason"] == "failed_after_export_files_written"
         assert event.details["attempted_status"] == "ready"
         assert sorted(event.details["export_files"]) == left
 
@@ -294,3 +307,118 @@ class TestAnErrorAfterTheFilesWereWritten:
 
         assert answer.status_code == 500, answer.text[:300]
         assert _denials(ctx, run_id) == []
+
+
+class TestASaveTheDatabaseAppliedButDidNotConfirm:
+    """The database applied the Ready save and the answer was lost on the
+    way back: the run is Ready and serves the files, and the audit row said
+    it was denied (outside review of 5e657ee, finding 1). The row now says
+    the outcome is unknown and names the files."""
+
+    def test_the_row_does_not_call_a_ready_run_denied(self, logged_in_client, fresh_app,
+                                                       monkeypatch):
+        from seqsetup.models.sequencing_run import RunStatus
+
+        _app, ctx, _db = fresh_app
+        run_id = seed_run(ctx, "left-applied")
+        real_save = ctx.run_repo.save
+
+        def applied_then_lost(run):
+            real_save(run)
+            raise RuntimeError("the connection closed before the answer came")
+
+        from seqsetup.routes import runs
+        real_write = runs.write_exports
+
+        def write_then_arm(*args, **kwargs):
+            written = real_write(*args, **kwargs)
+            monkeypatch.setattr(ctx.run_repo, "save", applied_then_lost)
+            return written
+
+        monkeypatch.setattr(runs, "write_exports", write_then_arm)
+        client = TestClient(logged_in_client.app, base_url="http://testserver",
+                            raise_server_exceptions=False, cookies=logged_in_client.cookies)
+
+        answer = mark_ready(client, run_id, ORIGIN)
+
+        assert answer.status_code == 500, answer.text[:300]
+        stored = ctx.run_repo.get_by_id(run_id)
+        assert stored.status == RunStatus.READY
+        assert _denials(ctx, run_id) == []
+        [event] = _unknown_outcomes(ctx, run_id)
+        assert event.outcome == "unknown"
+        assert sorted(event.details["export_files"]) == sorted(
+            entry["id"] for entry in stored.exports.values())
+
+
+class TestAnErrorAfterTheReadySave:
+    """Mark Ready saved the run, then freeing its edit lock failed: the
+    answer was 500 and the run Ready, with no row saying it went Ready
+    (outside review of 5e657ee, finding 2). The success row is written
+    before the edit lock is freed."""
+
+    def test_the_success_row_is_written(self, logged_in_client, fresh_app, monkeypatch):
+        from seqsetup.models.sequencing_run import RunStatus
+        from seqsetup.routes import runs
+
+        _app, ctx, _db = fresh_app
+        run_id = seed_run(ctx, "left-lock")
+
+        def release_fails(*args, **kwargs):
+            raise RuntimeError("the server went away")
+
+        monkeypatch.setattr(runs.edit_locks, "release", release_fails)
+        client = TestClient(logged_in_client.app, base_url="http://testserver",
+                            raise_server_exceptions=False, cookies=logged_in_client.cookies)
+
+        answer = mark_ready(client, run_id, ORIGIN)
+
+        assert answer.status_code == 500, answer.text[:300]
+        assert ctx.run_repo.get_by_id(run_id).status == RunStatus.READY
+        [event] = _status_changes(ctx, run_id)
+        assert event.details["to_status"] == "ready"
+        assert _denials(ctx, run_id) == []
+        assert _unknown_outcomes(ctx, run_id) == []
+
+
+class TestASizeRefusalWhoseAnswerFails:
+    """The Ready document is too large once the files are on it: the
+    refusal writes its row, then draws its answer. Drawn inside the block
+    that names the files on an error, a failure there wrote a second row
+    for the same attempt (outside review of 5e657ee, finding 3)."""
+
+    def test_one_attempt_writes_one_row(self, logged_in_client, fresh_app, monkeypatch):
+        from seqsetup.routes import runs
+
+        _app, ctx, _db = fresh_app
+        run_id = seed_run(ctx, "left-size")
+        monkeypatch.setattr(runs, "_ready_document_size_before_files", lambda *a: 0)
+        monkeypatch.setattr(runs, "_ready_document_size", lambda run: 20 * 1024 * 1024)
+
+        def message_fails(size):
+            raise RuntimeError("the answer could not be drawn")
+
+        monkeypatch.setattr(runs, "_ready_document_too_big_message", message_fails)
+        client = TestClient(logged_in_client.app, base_url="http://testserver",
+                            raise_server_exceptions=False, cookies=logged_in_client.cookies)
+
+        answer = mark_ready(client, run_id, ORIGIN)
+
+        assert answer.status_code == 500, answer.text[:300]
+        assert _denials(ctx, run_id) == ["ready_document_too_large"]
+        assert _unknown_outcomes(ctx, run_id) == []
+
+
+def test_the_guides_say_what_an_unknown_outcome_is():
+    """The audit trail guide names the row and says to read the run's own
+    status; it says an unexpected error elsewhere may leave no row."""
+    from pathlib import Path
+
+    docs = Path(__file__).resolve().parents[2] / "docs" / "admin-guide"
+    guide = " ".join((docs / "audit-trail.rst").read_text(encoding="utf-8").split())
+    assert "``run.status.failed``" in guide
+    assert "outcome ``unknown``" in guide
+    assert "An unexpected error" in guide
+    rules = " ".join((Path(__file__).resolve().parents[2] / "CLAUDE.md").read_text(
+        encoding="utf-8").split())
+    assert "``run.status.failed``" in rules or "`run.status.failed`" in rules

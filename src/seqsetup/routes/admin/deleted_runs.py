@@ -97,13 +97,21 @@ def deleted_run_page(copy_id: str, request: Request, ctx: AppContext = Depends(g
         # A kept run the models read may still hold a value the page cannot
         # write -- a created time stored as a number -- and the page answered
         # 500 (outside review of 1ce4689, finding 5). Whatever stops the page
-        # drawing the run, the copy opens on the stored record instead.
+        # drawing the run, the copy opens on the stored record instead, and
+        # says the page could not draw it: it cannot tell a stored value
+        # from a fault of its own (outside review of 5e657ee, finding 4).
         try:
             return render(request, "admin/deleted_run.html",
                           {**shown, "run": run, "stored_record": None})
         except Exception:
             logger.warning("Deleted run copy %s: the kept run could not be drawn; "
                            "its page shows the stored record", copy.copy_id, exc_info=True)
+            return render(request, "admin/deleted_run.html", {
+                **shown,
+                "run": None,
+                "draw_failed": True,
+                "stored_record": json.dumps(copy.run, indent=2, default=str),
+            })
     return render(request, "admin/deleted_run.html", {
         **shown,
         "run": None,

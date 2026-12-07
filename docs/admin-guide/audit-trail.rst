@@ -7,6 +7,10 @@ exports, and configuration changes. Changes to a run's own setup -- its
 name, instrument, flowcell, cycles -- are not here; they are in that run's
 :doc:`/user-guide/change-history`.
 
+An unexpected error -- the database not answering, a request breaking off
+-- may stop an action before its event is written. Such an error is
+answered ``Internal Server Error`` (500), and the container log names it.
+
 Events are kept in the database for good. Nothing in SeqSetup can change or
 delete one -- restarting the application does not clear them, and neither
 does **Clear Logs** on the :doc:`logs` page. (Someone with direct access to
@@ -74,9 +78,12 @@ The event name says what happened. The main groups are:
   run was deleted while Mark Ready wrote the exports) or
   ``run_changed_before_save`` (another change to the run was saved just
   before Mark Ready's own save; the run stays a Draft) or
+  ``run.status.failed`` with outcome ``unknown`` and reason
   ``failed_after_export_files_written`` (an error, not a refusal, between
   writing the export files and saving the run: the answer is a server
-  error and the run stays a Draft) -- a refusal or error that
+  error, and the run may or may not be Ready -- an error at the save can
+  come after the database applied it, so look at the run's own status) --
+  a refusal or error that
   comes after export files were written lists their record ids in
   ``export_files``; when that row itself cannot be saved, because the
   database is what failed, the container log still names them,

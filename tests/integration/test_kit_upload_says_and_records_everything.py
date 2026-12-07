@@ -117,7 +117,7 @@ class TestAnUploadWithNoFile:
         assert ctx.index_kit_repo.list_all() == []
         guide = " ".join((Path(__file__).resolve().parents[2] / "docs" / "admin-guide"
                           / "index-kits.rst").read_text(encoding="utf-8").split())
-        assert "Every upload SeqSetup starts to check is recorded" in guide
+        assert "Every upload SeqSetup checks is recorded" in guide
         assert "no file at all, text where the file should be" in guide
 
 
@@ -177,6 +177,18 @@ class TestARequestRefusedBeforeTheKitChecks:
         assert "A request refused before those checks is **not recorded**" in guide
         assert "a file where one of the form's boxes should be" in guide
         assert "``Content Too Large``" in guide
+
+    def test_the_guide_says_an_unexpected_error_is_not_recorded(self):
+        """An upload that breaks off while its file is read reaches the route
+        and answers 500 with no row; the guide said every upload SeqSetup
+        starts to check is recorded (outside review of 5e657ee, finding 6)."""
+        from pathlib import Path
+
+        guide = " ".join((Path(__file__).resolve().parents[2] / "docs" / "admin-guide"
+                          / "index-kits.rst").read_text(encoding="utf-8").split())
+        assert "Every upload SeqSetup starts to check is recorded" not in guide
+        assert "An upload stopped by an unexpected error" in guide
+        assert "the container log" in guide
 
 
 class TestAKitStoredWithAnAddedZero:

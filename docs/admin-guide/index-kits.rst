@@ -206,9 +206,8 @@ Before a kit is saved, SeqSetup checks, in order:
    page instead of the list, and that page lists the warning above the
    kit's details every time it is opened.
 
-Every upload SeqSetup starts to check is recorded on the
-:doc:`audit-trail`, saved or refused. A refusal is recorded under the
-reason it was refused for:
+Every upload SeqSetup checks is recorded on the :doc:`audit-trail`, saved
+or refused. A refusal is recorded under the reason it was refused for:
 ``no_file`` (a file with no file name),
 ``file_too_large`` (1), ``binary_content`` (2), ``kit_checks_failed`` (4),
 ``kit_exists`` (5), ``kit_file_problems``, ``repeated_names``,
@@ -227,6 +226,11 @@ whatever it carried; nothing of it is read or stored:
 * One of more than 2 MB in all is answered ``Content Too Large`` (413), as
   on every page, before its file is looked at. A file over the 1 MB cap in
   a request under that is recorded as ``file_too_large``.
+
+An upload stopped by an unexpected error -- the upload breaking off while
+its file is read, or the database not answering -- is not recorded either.
+It is answered ``Internal Server Error`` (500), and the container log names
+the error.
 
 .. note::
    A rejected upload never partially saves. Nothing is added to the kit
