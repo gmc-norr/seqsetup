@@ -501,8 +501,9 @@ def test_the_guides_say_what_an_unknown_outcome_is():
 
     docs = Path(__file__).resolve().parents[2] / "docs" / "admin-guide"
     guide = " ".join((docs / "audit-trail.rst").read_text(encoding="utf-8").split())
-    assert "``run.status.failed``" in guide
-    assert "outcome ``unknown``" in guide
+    # The whole phrase: a kit upload's row may also say outcome unknown.
+    assert ("``run.status.failed`` with outcome ``unknown`` and reason "
+            "``failed_after_export_files_written``") in guide
     assert "An unexpected error" in guide
     rules = " ".join((Path(__file__).resolve().parents[2] / "CLAUDE.md").read_text(
         encoding="utf-8").split())
