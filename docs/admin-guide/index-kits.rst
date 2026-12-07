@@ -230,7 +230,10 @@ whatever it carried; nothing of it is read or stored:
 An upload stopped by an unexpected error -- the upload breaking off while
 its file is read, or the database not answering -- is not recorded either.
 It is answered ``Internal Server Error`` (500), and the container log names
-the error.
+the error. One exception: an error at the kit's own save is recorded with
+outcome ``unknown`` and reason ``kit_save_unconfirmed``, because the
+database may have saved the kit before the error. Look in the kit list to
+see whether it is there.
 
 .. note::
    A rejected upload never partially saves. Nothing is added to the kit

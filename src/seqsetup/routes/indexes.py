@@ -289,25 +289,6 @@ def upload_index_kit(
                 reason="kit_checks_failed",
             )
             return _error_fragment_list(request, "Validation errors:", validation.errors)
-
-        if ctx.index_kit_repo.exists(kit.name, kit.version):
-            audit(
-                "index_kit.upload",
-                actor=get_username(request),
-                target=kit.kit_id,
-                outcome="failure",
-                reason="kit_exists",
-            )
-            return _error_fragment(
-                request,
-                f"An index kit named '{kit.name}' version '{kit.version}' already exists.",
-            )
-
-        ctx.index_kit_repo.save(kit)
-        # Index-kit content changes can flip per-sample index-collision and
-        # color-balance outcomes; invalidate validation cache so any future
-        # validate_run() recomputes against the new kit set.
-        clear_validation_cache()
     except KitFileProblems as refused:
         # Every problem the rules found, each with its line, where one
         # "Failed to parse file. Please check the format and try again."
@@ -343,6 +324,41 @@ def upload_index_kit(
             request,
             "Failed to parse file. Please check the format and try again.",
         )
+
+    # The database steps are outside the parse's catch-all: an error there
+    # is not the file's fault, and a save that raised may have been applied
+    # (outside review of 4f97744, finding 2). One before the save answers
+    # 500 with no row; one at the save, 500 with an unknown outcome.
+    if ctx.index_kit_repo.exists(kit.name, kit.version):
+        audit(
+            "index_kit.upload",
+            actor=get_username(request),
+            target=kit.kit_id,
+            outcome="failure",
+            reason="kit_exists",
+        )
+        return _error_fragment(
+            request,
+            f"An index kit named '{kit.name}' version '{kit.version}' already exists.",
+        )
+
+    try:
+        ctx.index_kit_repo.save(kit)
+    except Exception:
+        audit(
+            "index_kit.upload",
+            actor=get_username(request),
+            target=kit.kit_id,
+            outcome="unknown",
+            reason="kit_save_unconfirmed",
+        )
+        raise
+    finally:
+        # Index-kit content changes can flip per-sample index-collision and
+        # color-balance outcomes; invalidate validation cache so any future
+        # validate_run() recomputes against the new kit set -- also after a
+        # save that raised, which may have stored the kit.
+        clear_validation_cache()
 
     audit(
         "index_kit.upload",

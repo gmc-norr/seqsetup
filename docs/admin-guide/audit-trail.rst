@@ -103,7 +103,9 @@ The event name says what happened. The main groups are:
   run's page under **API Exports**), ``api.run.read``,
   ``api.runs.listed``.
 - **Configuration** -- ``config_sync.`` (manual and scheduled syncs),
-  ``instrument.toggled``, ``index_kit.upload``, ``index_kit.deleted``,
+  ``instrument.toggled``, ``index_kit.upload`` (outcome ``unknown`` with
+  reason ``kit_save_unconfirmed`` when the kit's save failed: it may or may
+  not be in the kit list; see :doc:`index-kits`), ``index_kit.deleted``,
   ``lims_config.updated``, ``lims.url_blocked``, ``logs.cleared``.
 
 Secrets are never stored: a password or token inside a web address is

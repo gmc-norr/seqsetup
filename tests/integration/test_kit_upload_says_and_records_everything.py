@@ -191,6 +191,79 @@ class TestARequestRefusedBeforeTheKitChecks:
         assert "the container log" in guide
 
 
+class TestADatabaseErrorDuringTheUpload:
+    """A database error at the kit's save was caught with the file's parse
+    errors: the answer was 200 "Failed to parse file" and the row said
+    failure, though the save may have been applied -- the kit was then in
+    the library. The guide said such an error is a 500 with no row (outside
+    review of 4f97744, finding 2). The database calls are no longer read as
+    the file's fault: an error at the save answers 500 with a row whose
+    outcome is unknown; one before it, 500 and no row."""
+
+    def _rows(self, db):
+        return [(row["outcome"], row["details"].get("reason"))
+                for row in db["audit_events"].find({"event": "index_kit.upload"})]
+
+    def _client(self, logged_in_client):
+        from starlette.testclient import TestClient
+
+        return TestClient(logged_in_client.app, base_url="http://testserver",
+                          raise_server_exceptions=False, cookies=logged_in_client.cookies)
+
+    def test_a_save_applied_but_not_confirmed_is_recorded_as_unknown(
+            self, logged_in_client, fresh_app, monkeypatch):
+        _app, ctx, db = fresh_app
+        real_save = ctx.index_kit_repo.save
+
+        def applied_then_lost(kit):
+            real_save(kit)
+            raise RuntimeError("the server went away")
+
+        monkeypatch.setattr(ctx.index_kit_repo, "save", applied_then_lost)
+        from seqsetup.services.validation import validation_inputs_version
+        checks_before = validation_inputs_version()
+
+        answer = _upload(self._client(logged_in_client), CSV_KIT, kit_name="K", kit_version="1.0")
+
+        assert answer.status_code == 500, answer.text[:300]
+        assert "Failed to parse file" not in answer.text
+        assert [kit.kit_id for kit in ctx.index_kit_repo.list_all()] == ["K:1.0"]
+        assert self._rows(db) == [("unknown", "kit_save_unconfirmed")]
+        # The kit may be stored, so the checks' cache must not keep a
+        # result from before it.
+        assert validation_inputs_version() != checks_before
+
+    def test_an_error_before_the_save_is_not_recorded(self, logged_in_client, fresh_app, monkeypatch):
+        _app, ctx, db = fresh_app
+
+        def no_answer(*args, **kwargs):
+            raise RuntimeError("the server went away")
+
+        monkeypatch.setattr(ctx.index_kit_repo, "exists", no_answer)
+
+        answer = _upload(self._client(logged_in_client), CSV_KIT, kit_name="K", kit_version="1.0")
+
+        assert answer.status_code == 500, answer.text[:300]
+        assert self._rows(db) == []
+        assert ctx.index_kit_repo.list_all() == []
+
+    def test_a_file_that_does_not_parse_is_still_its_own_fault(self, logged_in_client, fresh_app):
+        """Control: the file's own errors keep their answer and row."""
+        _app, _ctx, db = fresh_app
+        answer = _upload(logged_in_client, b"\xff\xfe not text", kit_name="K", kit_version="1.0")
+        assert answer.status_code == 200, answer.text[:300]
+        assert self._rows(db) and self._rows(db)[0][0] == "failure"
+
+    def test_the_guides_say_so(self):
+        from pathlib import Path
+
+        docs = Path(__file__).resolve().parents[2] / "docs" / "admin-guide"
+        kits = " ".join((docs / "index-kits.rst").read_text(encoding="utf-8").split())
+        trail = " ".join((docs / "audit-trail.rst").read_text(encoding="utf-8").split())
+        assert "``kit_save_unconfirmed``" in kits
+        assert "``kit_save_unconfirmed``" in trail
+
+
 class TestAKitStoredWithAnAddedZero:
     """Before 8d8afb8 an uploaded ``version: "2"`` was stored as ``2.0``. A
     name and version are compared as written, so the same file uploaded
