@@ -7,6 +7,7 @@ API's limit happens in the database, that no listing can erase a run, and the
 one behaviour change the summary brings.
 """
 
+from .conftest import run_version
 import re
 
 import bson
@@ -389,7 +390,8 @@ class TestADocumentNoListingCanRead:
         code a listing that raised left the run archived behind an error
         page, and the user could not tell."""
         _app, ctx, _db = seeded
-        response = logged_in_client.post("/runs/run-004/archive", headers=ORIGIN)
+        response = logged_in_client.post("/runs/run-004/archive",
+                                         data={"run_version": run_version(ctx, "run-004")}, headers=ORIGIN)
         assert response.status_code == 200, response.text[:300]
         assert ctx.run_repo.get_by_id("run-004").status == RunStatus.ARCHIVED
         assert broken in response.text

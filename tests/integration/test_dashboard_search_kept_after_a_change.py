@@ -10,6 +10,7 @@ succeeds -- the box being the one sender of the list's request
 (TestTheListFollowsTheBox; outside reviews of ff4ab48 and ea526e1).
 """
 
+from .conftest import run_version
 import re
 
 import pytest
@@ -45,7 +46,8 @@ class TestArchive:
         _app, ctx, _db = fresh_app
         run_id = _make_run(ctx, "Findme", RunStatus.READY, samples=1)
 
-        resp = logged_in_client.post(f"/runs/{run_id}/archive", data={"q": "Findme"}, headers=HX)
+        resp = logged_in_client.post(f"/runs/{run_id}/archive",
+                                     data={"q": "Findme", **{"run_version": run_version(ctx, run_id)}}, headers=HX)
 
         assert resp.status_code == 200
         assert ctx.run_repo.get_by_id(run_id).status == RunStatus.ARCHIVED
@@ -58,7 +60,8 @@ class TestArchive:
         _app, ctx, _db = fresh_app
         run_id = _make_run(ctx, "Plain", RunStatus.READY, samples=1)
 
-        resp = logged_in_client.post(f"/runs/{run_id}/archive", data=data, headers=HX)
+        resp = logged_in_client.post(f"/runs/{run_id}/archive",
+                                     data={**data, **{"run_version": run_version(ctx, run_id)}}, headers=HX)
 
         assert resp.status_code == 200
         assert SEARCH not in resp.text

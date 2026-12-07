@@ -315,6 +315,36 @@ def _multiline_cell_error(line_no: int) -> ValueError:
     )
 
 
+def _too_many_samples_error() -> ValueError:
+    return ValueError(
+        f"Too many samples: a run accepts a maximum of {MAX_SAMPLES_PER_RUN}. "
+        f"Reduce the worklist or split it across runs."
+    )
+
+
+def _most_rows_read() -> int:
+    """The most non-blank rows a paste may hold and still be read: twice the
+    sample cap, and a header.
+
+    The reader keeps every row before it checks any, so the rows kept must
+    be bounded: a 10 MB paste of short lines took over 2 GB (review
+    2026-10-28, ingest; the user's word of 2026-11-18). Every non-blank row
+    is a sample or a reason to refuse the paste, so a paste with more rows
+    than this is refused, with the cap's own message, as soon as the reader
+    has seen one row too many. The bound was first the cap and a header
+    itself, and a paste that fit the cap but for two rows with no Sample ID
+    was told "Too many samples", no longer which rows to fix (outside review
+    of 8d8afb8, finding 6). Up to this many rows a paste is read whole and
+    gets the answer it always got. Read at call time, as the cap is.
+
+    This bounds the rows kept, not the memory they take: a paste of wide
+    rows is still read whole up to the request's size limit (a 9 MiB one
+    peaked near 240 MiB in the outside review of 1ce4689's probe, against
+    175 MiB with the cap itself as the bound). A hard memory limit would
+    need a bound of its own, or a reader that keeps no rows."""
+    return 2 * MAX_SAMPLES_PER_RUN + 1
+
+
 def read_pasted_samples(paste_data: str) -> PasteReadResult:
     """
     Parse pasted sample data.
@@ -362,6 +392,7 @@ def read_pasted_samples(paste_data: str) -> PasteReadResult:
     # before the cut, so a sample ID, test or index sequence that long is
     # refused.
     long_cells: dict[int, set[int]] = {}
+    most_rows = _most_rows_read()
     start_line = 1
     while True:
         try:
@@ -383,6 +414,10 @@ def read_pasted_samples(paste_data: str) -> PasteReadResult:
         cells = [cell.strip() for cell in raw]
         rows.append((line_no, [cell[:_MAX_CELL_LEN] for cell in cells]))
         long_cells[line_no] = {k for k, cell in enumerate(cells) if len(cell) > _MAX_CELL_LEN}
+        # More rows than are ever kept: refused now, before the rest is read
+        # (``_most_rows_read``).
+        if len(rows) > most_rows:
+            raise _too_many_samples_error()
 
     if rows and not _is_header_row(rows[0][1]):
         wide = [line_no for line_no, parts in rows if any(parts[len(_HEADERLESS_FIELDS):])]
@@ -525,13 +560,8 @@ def read_pasted_samples(paste_data: str) -> PasteReadResult:
             )
 
         if len(samples) >= MAX_SAMPLES_PER_RUN:
-            # Stop as soon as the cap is exceeded rather than materialising
-            # millions of rows from a huge paste (a DoS vector) and deferring
-            # the failure. Reject the whole import per the clinical default.
-            raise ValueError(
-                f"Too many samples: a run accepts a maximum of {MAX_SAMPLES_PER_RUN}. "
-                f"Reduce the worklist or split it across runs."
-            )
+            # Reject the whole import per the clinical default.
+            raise _too_many_samples_error()
 
         samples.append(ParsedSample(
             sample_id=sample_id,

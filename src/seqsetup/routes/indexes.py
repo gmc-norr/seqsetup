@@ -17,6 +17,7 @@ URL change in this commit:
 """
 
 import logging
+from urllib.parse import quote
 import re
 from typing import Annotated, Optional
 
@@ -173,6 +174,15 @@ def upload_index_kit(
     returns an HTML error fragment on validation failure.
     """
     if not index_file or not index_file.filename:
+        # A file part with no file name: refused, and recorded as every
+        # other refusal here is (outside review of 8d8afb8, finding 9).
+        audit(
+            "index_kit.upload",
+            actor=get_username(request),
+            target="",
+            outcome="failure",
+            reason="no_file",
+        )
         return _error_fragment(request, "Please select a file to import.")
 
     MAX_INDEX_FILE_SIZE = 1 * 1024 * 1024  # 1 MB DoS guard
@@ -181,6 +191,13 @@ def upload_index_kit(
     try:
         file_content = read_upload_capped(index_file, MAX_INDEX_FILE_SIZE)
     except UploadTooLargeError:
+        audit(
+            "index_kit.upload",
+            actor=get_username(request),
+            target=index_file.filename or "",
+            outcome="failure",
+            reason="file_too_large",
+        )
         return _error_fragment(
             request,
             f"File too large. Maximum size is {MAX_INDEX_FILE_SIZE // 1024} KB.",
@@ -261,21 +278,17 @@ def upload_index_kit(
 
         kit.created_by = user.username if user else ""
 
+        # Every outcome is audited, these two too (review 2026-10-28, ui-pages).
         validation = IndexValidator.validate(kit)
         if not validation.is_valid:
-            return _error_fragment_list(request, "Validation errors:", validation.errors)
-
-        if ctx.index_kit_repo.exists(kit.name, kit.version):
-            return _error_fragment(
-                request,
-                f"An index kit named '{kit.name}' version '{kit.version}' already exists.",
+            audit(
+                "index_kit.upload",
+                actor=get_username(request),
+                target=kit.kit_id,
+                outcome="failure",
+                reason="kit_checks_failed",
             )
-
-        ctx.index_kit_repo.save(kit)
-        # Index-kit content changes can flip per-sample index-collision and
-        # color-balance outcomes; invalidate validation cache so any future
-        # validate_run() recomputes against the new kit set.
-        clear_validation_cache()
+            return _error_fragment_list(request, "Validation errors:", validation.errors)
     except KitFileProblems as refused:
         # Every problem the rules found, each with its line, where one
         # "Failed to parse file. Please check the format and try again."
@@ -312,6 +325,41 @@ def upload_index_kit(
             "Failed to parse file. Please check the format and try again.",
         )
 
+    # The database steps are outside the parse's catch-all: an error there
+    # is not the file's fault, and a save that raised may have been applied
+    # (outside review of 4f97744, finding 2). One before the save answers
+    # 500 with no row; one at the save, 500 with an unknown outcome.
+    if ctx.index_kit_repo.exists(kit.name, kit.version):
+        audit(
+            "index_kit.upload",
+            actor=get_username(request),
+            target=kit.kit_id,
+            outcome="failure",
+            reason="kit_exists",
+        )
+        return _error_fragment(
+            request,
+            f"An index kit named '{kit.name}' version '{kit.version}' already exists.",
+        )
+
+    try:
+        ctx.index_kit_repo.save(kit)
+    except Exception:
+        audit(
+            "index_kit.upload",
+            actor=get_username(request),
+            target=kit.kit_id,
+            outcome="unknown",
+            reason="kit_save_unconfirmed",
+        )
+        raise
+    finally:
+        # Index-kit content changes can flip per-sample index-collision and
+        # color-balance outcomes; invalidate validation cache so any future
+        # validate_run() recomputes against the new kit set -- also after a
+        # save that raised, which may have stored the kit.
+        clear_validation_cache()
+
     audit(
         "index_kit.upload",
         actor=get_username(request),
@@ -320,8 +368,15 @@ def upload_index_kit(
         kit_version=kit.version,
         mode=kit.index_mode.value,
     )
-    # HTMX redirect to refresh the kits list page.
-    return Response(content="", status_code=200, headers={"HX-Redirect": "/indexes"})
+    # HTMX redirect to refresh the kits list page -- or, when the checks
+    # warned (two pairs with the same sequences), to the kit's own page,
+    # which shows its warnings: the list said nothing of them (review
+    # 2026-10-28, ui-pages).
+    if validation.warnings:
+        target = f"/indexes/detail/{quote(kit.name, safe='')}/{quote(kit.version, safe='')}"
+    else:
+        target = "/indexes"
+    return Response(content="", status_code=200, headers={"HX-Redirect": target})
 
 
 def _name_and_version(kit_path: str) -> tuple[str, str]:
@@ -360,8 +415,8 @@ def remove_index_kit(
                 status_code=404,
                 detail=f"Index kit '{name}' version '{version}' not found.",
             )
-        if kit.created_by != user.username:
-            raise HTTPException(status_code=403, detail="You can only remove kits you created")
+        if not kit.deletable_by(user.username, is_admin=False):
+            raise HTTPException(status_code=403, detail="You can only remove kits you uploaded")
 
     deleted = ctx.index_kit_repo.delete(name, version)
     if deleted:
@@ -404,7 +459,8 @@ def index_kit_detail(
     return render(
         request,
         "indexes/detail.html",
-        {"kit": kit, "user": user, "name": name, "version": version},
+        {"kit": kit, "user": user, "name": name, "version": version,
+         "warnings": IndexValidator.validate(kit).warnings},
     )
 
 

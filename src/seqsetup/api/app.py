@@ -26,6 +26,9 @@ from ..utils.clock import as_utc
 # a token-holder pulling every run's metadata in one request.
 _DEFAULT_PAGE_SIZE = 50
 _MAX_PAGE_SIZE = 200
+# The largest offset the list takes: MongoDB stores a $skip as a 64-bit
+# integer, and a larger one reached the database (review 2026-10-28, api).
+_MAX_OFFSET = 2**63 - 1
 
 # FastAPI 0.142 traces requests and sets up OpenTelemetry export by itself when
 # OTEL_EXPORTER_OTLP_* settings are present. SeqSetup sends no telemetry: both
@@ -263,6 +266,7 @@ def create_api_app(ctx: AppContext) -> FastAPI:
     def list_runs(
         request: Request,
         token: AuthToken,
+        response: Response,
         status_filter: Annotated[
             str,
             Query(
@@ -276,7 +280,7 @@ def create_api_app(ctx: AppContext) -> FastAPI:
         ] = _DEFAULT_PAGE_SIZE,
         offset: Annotated[
             int,
-            Query(ge=0, description="Zero-based offset into the result set."),
+            Query(ge=0, le=_MAX_OFFSET, description="Zero-based offset into the result set."),
         ] = 0,
     ) -> RunListResponse:
         """Return a paginated, minimal-DTO list of runs.
@@ -313,6 +317,9 @@ def create_api_app(ctx: AppContext) -> FastAPI:
             offset=offset,
             returned=len(page),
         )
+        # Like every file endpoint: the list of what is served is never kept
+        # by a cache (review 2026-10-28, api).
+        response.headers["Cache-Control"] = "no-store"
         return RunListResponse(
             items=[_run_summary(r) for r in page],
             total=total,
@@ -332,7 +339,7 @@ def create_api_app(ctx: AppContext) -> FastAPI:
 
     @api.get(
         "/runs/{run_id}/samplesheet-v2",
-        response_class=PlainTextResponse,
+        response_class=Response,
         summary="Download SampleSheet v2 (CSV) for a ready run",
         responses={
             200: {"content": {"text/csv": {}}, "description": "SampleSheet v2 CSV"},
@@ -360,7 +367,7 @@ def create_api_app(ctx: AppContext) -> FastAPI:
 
     @api.get(
         "/runs/{run_id}/samplesheet-v1",
-        response_class=PlainTextResponse,
+        response_class=Response,
         summary="Download SampleSheet v1 (CSV) for a ready run",
         responses={
             200: {"content": {"text/csv": {}}},
@@ -378,7 +385,10 @@ def create_api_app(ctx: AppContext) -> FastAPI:
     ):
         run = ctx.run_repo.get_by_id(run_id)
         _check_run_access(run)
-        content = served(run, "samplesheet_v1", token)
+        # A v1 the run withheld is not served, as on the run's page, even if
+        # its manifest names one (only a hand edit makes that; review
+        # 2026-10-28, api).
+        content = None if run.samplesheet_v1_withheld else served(run, "samplesheet_v1", token)
         if not content:
             # Why Mark Ready made none, when it stored why (spec 2026-10-05
             # group A3, §3).
@@ -449,6 +459,7 @@ def create_api_app(ctx: AppContext) -> FastAPI:
 
     @api.get(
         "/runs/{run_id}/validation-pdf",
+        response_class=Response,
         summary="Download validation report (PDF) for a ready run",
         responses={
             200: {"content": {"application/pdf": {}}},

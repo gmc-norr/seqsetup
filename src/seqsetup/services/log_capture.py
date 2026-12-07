@@ -240,6 +240,16 @@ def get_log_capture_handler() -> LogCaptureHandler:
     return _log_capture_handler
 
 
+class _OneRecordPerLineFormatter(logging.Formatter):
+    """Indents every line after a record's first, and writes a CR as ``\\r``,
+    so only SeqSetup begins a line of the container log: a request path is
+    decoded before the Origin check logs it, and a %0A in it began a line the
+    client wrote (review 2026-10-28, ops-docs; known N-81)."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        return super().format(record).replace("\r", "\\r").replace("\n", "\n    ")
+
+
 def get_stderr_handler() -> logging.Handler:
     """The handler that writes SeqSetup's own lines to stderr -- the container
     log -- at INFO, through the same scrub as the in-memory buffer.
@@ -247,8 +257,9 @@ def get_stderr_handler() -> logging.Handler:
     Without it a ``seqsetup.*`` line reached nothing lasting: the buffer above
     is 2,000 entries that a restart or Clear Logs empties, the root logger has
     no handler in a container, and because ``seqsetup`` *has* one Python's
-    last-resort stderr is never used. CLAUDE.md says of Mark Ready's two
-    ConflictError paths that "the log line is the record" (review OPSDOCS-1).
+    last-resort stderr is never used. CLAUDE.md said of Mark Ready's two
+    ConflictError paths, which then wrote no audit row, that "the log line is
+    the record" (review OPSDOCS-1).
     """
     global _stderr_handler
     if _stderr_handler is None:
@@ -257,7 +268,8 @@ def get_stderr_handler() -> logging.Handler:
         # UTC, named, as every other time SeqSetup writes (utils/clock.py): an
         # operator reading this beside Admin > Logs must not have to guess
         # which clock each one is.
-        formatter = logging.Formatter("%(asctime)s UTC %(levelname)s %(name)s: %(message)s")
+        formatter = _OneRecordPerLineFormatter(
+            "%(asctime)s UTC %(levelname)s %(name)s: %(message)s")
         formatter.converter = time.gmtime
         handler.setFormatter(formatter)
         # The same lines the page shows: an audit row has its own permanent
@@ -301,6 +313,11 @@ class ScrubbingFilter(logging.Filter):
             return True
         record.msg = scrub_log_message(full)
         record.args = ()
+        # uvicorn's formatter, writing colours, re-renders the line from its
+        # own color_message with record.args, now empty: the start-up line
+        # read "Uvicorn running on %s://%s:%d" (review 2026-10-28, ops-docs).
+        # Without it the scrubbed line is the one written.
+        record.__dict__.pop("color_message", None)
         # And the traceback. logging.Formatter reuses record.exc_text when it
         # is set rather than formatting exc_info again, so scrubbing it here
         # is what every handler downstream then writes. Without this the

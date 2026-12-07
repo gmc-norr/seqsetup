@@ -11,7 +11,7 @@ from seqsetup.models.sequencing_run import EXPORT_KINDS, RunStatus
 from seqsetup.services.run_exports import read_export
 from seqsetup.services.samplesheet_v1_exporter import SampleSheetV1Exporter
 
-from .conftest import mark_ready, nothing_stored, stored_export
+from .conftest import run_version, mark_ready, nothing_stored, stored_export
 from .test_export_files_own_records import BOTH_SHEETS, ORIGIN, records, seed_run
 
 
@@ -143,6 +143,7 @@ class TestArchived:
         before = {kind: stored_export(ctx, run_id, kind) for kind in EXPORT_KINDS}
 
         assert logged_in_client.post(f"/runs/{run_id}/status/archived",
+                                     data={"run_version": run_version(ctx, run_id)},
                                      headers=ORIGIN).status_code == 200
 
         stored = ctx.run_repo.get_by_id(run_id)
@@ -158,6 +159,7 @@ class TestArchived:
         run_id = seed_run(ctx, "fresh-instance")
         assert mark_ready(logged_in_client, run_id, ORIGIN).status_code == 200
         assert logged_in_client.post(f"/runs/{run_id}/status/archived",
+                                     data={"run_version": run_version(ctx, run_id)},
                                      headers=ORIGIN).status_code == 200
         before = {kind: stored_export(ctx, run_id, kind) for kind in EXPORT_KINDS}
 
@@ -177,6 +179,7 @@ class TestADeletedRunsCopy:
         run_id = seed_run(ctx, "deleted-with-files")
         assert mark_ready(logged_in_client, run_id, ORIGIN).status_code == 200
         assert logged_in_client.post(f"/runs/{run_id}/status/archived",
+                                     data={"run_version": run_version(ctx, run_id)},
                                      headers=ORIGIN).status_code == 200
         before = {kind: stored_export(ctx, run_id, kind) for kind in EXPORT_KINDS}
 

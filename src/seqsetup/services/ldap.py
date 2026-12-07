@@ -27,9 +27,6 @@ _NO_PASSWORD_CHECKED = "No password was checked; use Test sign-in for that."
 CONNECTION_TLS_CHECKED = (
     "The server answered over an encrypted connection (TLS), and its certificate "
     "was checked. " + _NO_PASSWORD_CHECKED)
-CONNECTION_TLS_UNCHECKED = (
-    "The server answered over an encrypted connection (TLS), but its certificate "
-    "was NOT checked (Verify certificate is off). " + _NO_PASSWORD_CHECKED)
 CONNECTION_CLEARTEXT = (
     "The server answered over an UNENCRYPTED connection (allowed by "
     "SEQSETUP_LDAP_ALLOW_CLEARTEXT). Passwords would be sent readable. "
@@ -208,9 +205,10 @@ class LDAPService:
         uses_tls = self._uses_tls()
         tls = None
         if uses_tls:
-            # CERT_REQUIRED in production; CERT_NONE only when Verify certificate is off.
-            cert_validation = ssl.CERT_REQUIRED if self.config.verify_ssl_cert else ssl.CERT_NONE
-            tls = Tls(validate=cert_validation)
+            # The certificate is always checked: the Verify certificate box,
+            # whose unticking saved it ticked, is gone (review 2026-10-28; the
+            # user's choice of 2026-11-18).
+            tls = Tls(validate=ssl.CERT_REQUIRED)
         return Server(
             self.config.server_url,
             use_ssl=uses_tls,
@@ -236,9 +234,7 @@ class LDAPService:
             return False, f"Could not reach the directory server: {e}"
         if not uses_tls:
             return True, CONNECTION_CLEARTEXT
-        if self.config.verify_ssl_cert:
-            return True, CONNECTION_TLS_CHECKED
-        return True, CONNECTION_TLS_UNCHECKED
+        return True, CONNECTION_TLS_CHECKED
 
     def bind_name(self, username: str) -> str:
         """The name to bind as: the lower-cased ``username`` put into the

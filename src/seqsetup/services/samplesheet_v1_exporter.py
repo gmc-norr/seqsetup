@@ -7,16 +7,16 @@ from typing import Optional, TextIO
 from ..data.instruments import run_i5_direction
 from ..models.sequencing_run import InstrumentPlatform, SequencingRun
 from .cycle_calculator import CycleCalculator
-from .sheet_text import refuse_hidden_characters
+from .sheet_text import PLAIN_NAME_RE, refuse_hidden_characters
 from ..utils.clock import local_date
 
 
 # Reverse complement lookup table
 _RC = str.maketrans("ACGTacgt", "TGCAtgca")
 
-# The valid sample ID alphabet (ValidationService._SAMPLE_ID_PATTERN). A name
-# made only of these characters cannot carry a spreadsheet formula payload.
-_PLAIN_IDENTIFIER_RE = re.compile(r"[A-Za-z0-9_\-]+")
+# The valid sample ID alphabet (sheet_text.PLAIN_NAME_RE). A name made only
+# of these characters cannot carry a spreadsheet formula payload.
+_PLAIN_IDENTIFIER_RE = PLAIN_NAME_RE
 
 
 def _reverse_complement(seq: str) -> str:

@@ -459,24 +459,6 @@ def _pairs_by_same_name(i7_indexes: dict, i5_indexes: dict) -> list[dict]:
     ]
 
 
-def normalize_version(version: str) -> str:
-    """Normalize a version string to ensure consistent format.
-
-    Args:
-        version: Version string to normalize
-
-    Returns:
-        Normalized version (e.g., "1" becomes "1.0")
-    """
-    version = version.strip()
-
-    # If just a number, add .0
-    if version.isdigit():
-        return f"{version}.0"
-
-    return version
-
-
 def _lists_in_mode(mode: IndexMode, i7: dict, i5: dict) -> dict:
     """The index lists a kit of ``mode`` holds, built from an Illumina YAML's
     or a TSV's two name-to-sequence maps, as each mode stored them."""
@@ -532,8 +514,7 @@ class IndexParser:
 
     @classmethod
     def _checked(cls, data: dict, locations: Locations, file: str,
-                 index_mode: Optional[IndexMode] = None,
-                 normalize: bool = False) -> IndexKit:
+                 index_mode: Optional[IndexMode] = None) -> IndexKit:
         """The kit a canonical map describes, checked by the rulebook.
 
         ``index_mode`` is the mode picked on the upload form, which wins as it
@@ -559,13 +540,10 @@ class IndexParser:
         result = check_kit_data(data, locations, file)
         if not result.ok:
             raise KitFileProblems(result.problems, file)
-        kit = build_kit(result.value)
-        if normalize:
-            # The upload has always written "1" as "1.0"; it is the builder's
-            # business, after the check, and changing it would change the
-            # stored identity of a kit a lab uploaded.
-            kit.version = normalize_version(kit.version)
-        return kit
+        # The version is the file's own words: the upload wrote "2" as "2.0"
+        # while the sync, and the Kit version box, kept "2", so one file was
+        # two kits (review 2026-10-28, config).
+        return build_kit(result.value)
 
     @classmethod
     def parse(
@@ -818,9 +796,9 @@ class IndexParser:
         canonical = dict(data)
         canonical["name"] = said["name"]
         if said["version"] is not None:
-            # Unchanged: str() + normalize_version ran before the check, so
-            # version: 1 was stored as "1.0" on the upload while the sync
-            # refused the same file (fresh review of a382f57, P2-2).
+            # Unchanged: str() ran before the check, so version: 1 was stored
+            # on the upload while the sync refused the same file (fresh
+            # review of a382f57, P2-2).
             canonical["version"] = said["version"]
         else:
             canonical.pop("version", None)
@@ -839,7 +817,7 @@ class IndexParser:
                 if isinstance(pair, dict) else pair
                 for pair in canonical["index_pairs"]
             ]
-        return cls._checked(canonical, locations, file, index_mode, normalize=True)
+        return cls._checked(canonical, locations, file, index_mode)
 
     @classmethod
     def _parse_illumina_yaml(
@@ -930,7 +908,7 @@ class IndexParser:
             **({"description": data["Description"]} if "Description" in data else {}),
             **_lists_in_mode(index_mode, i7_indexes, i5_indexes),
         }
-        return cls._checked(canonical, Locations(), file, index_mode, normalize=True)
+        return cls._checked(canonical, Locations(), file, index_mode)
 
     @classmethod
     def _parse_tsv(

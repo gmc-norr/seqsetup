@@ -34,6 +34,7 @@ test at the bottom pins today's behaviour so this restructuring cannot move
 it by accident.
 """
 
+from .conftest import run_version
 import copy
 import logging
 
@@ -259,7 +260,8 @@ class TestArchiveAndDeleteSurviveAnUnreadableRun:
         bad_before = _raw_one(db, BAD_ID)
 
         response = logged_in_client.post(
-            f"/runs/{GOOD_ID}/archive", headers={"Origin": "http://testserver"})
+            f"/runs/{GOOD_ID}/archive", data={"run_version": run_version(ctx, GOOD_ID)},
+            headers={"Origin": "http://testserver"})
 
         assert response.status_code == 200
         assert BAD_ID in response.text

@@ -103,16 +103,10 @@ name, and the profile's ``Data`` default only for a sample that has none;
 every other column the writer does not fill itself gets that default in
 every row.
 
-``export()`` only takes this profile-driven path when both a
-``TestProfileRepository`` and an ``ApplicationProfileRepository`` are
-supplied; the running application always supplies both (``startup.py``,
-``routes/runs.py``, ``routes/export.py``). Without them, ``export()``
-falls back to a hardcoded ``[BCLConvert_Settings]`` / ``[BCLConvert_Data]``
-pair and, for each configured DRAGEN onboard analysis, a matching
-``DragenGermline``, ``DragenSomatic`` or ``DragenRna`` section pair
-(``_write_bclconvert_settings``, ``_write_bclconvert_data``,
-``_write_dragen_sections``) -- this path exists in the exporter but the
-running application never calls it.
+This profile-driven path is the only one: ``export()`` requires both a
+``TestProfileRepository`` and an ``ApplicationProfileRepository`` and
+refuses to write a sheet without them (``ValueError``). A test that needs a
+sheet calls ``tests/sheet_through_profiles.py: sheet(run)``.
 
 A sample without a Test ID, a sample with a test but no test version, a
 test, version or profile that cannot be found, or any other plan problem

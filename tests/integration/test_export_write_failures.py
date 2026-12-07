@@ -118,19 +118,21 @@ class TestAFailedWriteLeavesTheDraftExactlyAsItWas:
 
     def test_the_run_is_not_saved_when_the_run_document_itself_is_refused(
             self, logged_in_client, fresh_app, monkeypatch):
-        """The files are already written when the run document is measured:
-        the run stays a Draft naming none of them."""
+        """The backstop: the document is measured before the files with a
+        stand-in manifest (test_too_big_run_document_writes_no_files.py), and
+        again, with the real one, before the save. Refused there, after the
+        files were written, the run stays a Draft naming none of them."""
         from seqsetup.routes import runs as runs_module
         _app, ctx, _db = fresh_app
         run_id = seed_run(ctx, "document-refused")
+        monkeypatch.setattr(runs_module, "_ready_document_size_before_files", lambda *a: 0)
         monkeypatch.setattr(runs_module, "_ready_document_size", lambda run: 20 * 1024 * 1024)
 
         mark_ready(logged_in_client, run_id, ORIGIN)
 
         assert ctx.run_repo.get_by_id(run_id).status == RunStatus.DRAFT
         assert nothing_stored(ctx, run_id)
-        assert len(records(ctx, run_id)) == len(EXPORT_KINDS), (
-            "the files were written before the document was measured")
+        assert len(records(ctx, run_id)) == len(EXPORT_KINDS)
 
 
 class TestEveryRequiredFileMustBeThereBeforeTheRunGoesReady:

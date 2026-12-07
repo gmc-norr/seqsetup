@@ -401,6 +401,8 @@ def validation_page(
         "has_matrices": has_matrices,
         "lanes_not_drawn": lanes_not_drawn,
         "has_color_balance": bool(result.color_balance),
+        # The tab's body says why the checks did not run; its button must open.
+        "color_balance_no_channels": color_balance_enabled and not result.channel_config,
         "can_mark_ready": result.error_count == 0,
         **_render_tab_contents(run_id, result, lanes_not_drawn),
     }

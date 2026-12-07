@@ -45,10 +45,11 @@ Generates Illumina SampleSheet v2 CSV output.
 
 **Key methods:**
 
-``export(run, test_profile_repo=None, app_profile_repo=None, instrument_config=None, plan_fingerprint=None)``
+``export(run, test_profile_repo, app_profile_repo, instrument_config=None, plan_fingerprint=None)``
    Main entry point. Writes all sections and returns the complete sample sheet as
-   a string. With both repositories it writes the application sections from
-   the sheet plan (below); given ``plan_fingerprint`` (Mark Ready passes the
+   a string. Both repositories are required (without them it raises
+   ``ValueError``); it writes the application sections from the sheet plan
+   (below); given ``plan_fingerprint`` (Mark Ready passes the
    one its checks used), a plan with another fingerprint raises
    ``SheetPlanChanged``, and any plan problem raises ``SheetPlanProblem``,
    before anything is written.
@@ -57,13 +58,12 @@ Generates Illumina SampleSheet v2 CSV output.
 
 1. ``[Header]`` -- File format version, run name, instrument platform
 2. ``[Reads]`` -- Cycle counts for all four segments
-3. ``[BCLConvert_Settings]`` -- Software version, lane-splitting and adapter
-   settings, global override cycles
-4. ``[BCLConvert_Data]`` -- Per-sample rows with index sequences, and
-   optionally per-sample override cycles, barcode mismatch overrides, and
-   lane assignments
-5. DRAGEN sections -- Generated from application profiles (if available) or
-   legacy analysis objects
+3. ``[BCLConvert_Settings]`` -- From the BCLConvert application profile
+   the samples' tests name
+4. ``[BCLConvert_Data]`` -- Per-sample rows with the profile's DataFields:
+   index sequences, override cycles, barcode mismatch numbers and lanes
+5. DRAGEN sections -- From the DRAGEN application profiles the samples'
+   tests name
 
 **Instrument adjustments:**
 

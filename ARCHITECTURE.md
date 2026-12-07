@@ -102,7 +102,7 @@ at all. Do not add a one-off ownership check to a single route.
 | Templates contain NO Python logic beyond filters/iteration | Route builds `kit_rows: list[dict]` → template loops |
 | Tailwind classes inline; shared styles in `static/css/components.css` | `<div class="p-4 rounded shadow border bg-white">` |
 | HTMX attributes hyphenated (`hx-post`) | (FT-style underscores are gone) |
-| Page-level wrapper for HTMX re-target | `id="<page>-page"` (`#dashboard-page`) |
+| Page-level wrapper for HTMX re-target | `id="<page>-page"` (`#logs-page`) |
 | List row | `id="<resource>-<id>"` (`#user-row-jdoe`) |
 | Form field `name=` matches Pydantic model field name 1:1 | `<input name="username">` |
 

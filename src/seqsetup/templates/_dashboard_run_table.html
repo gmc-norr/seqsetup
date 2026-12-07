@@ -58,6 +58,7 @@
             {% if run.status.value == 'ready' %}
             <button class="btn btn-secondary btn-small"
                     hx-post="/runs/{{ run.id }}/archive"
+                    hx-vals='{{ {"run_version": run.updated_at.isoformat()} | tojson }}'
                     hx-swap="none"
                     data-refreshes-dashboard
                     hx-confirm="Archive {{ run.run_name or 'this run' }}? An archived run cannot be changed and cannot be returned to Draft. To sequence it again you would have to build a new run.">Archive</button>

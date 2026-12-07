@@ -208,7 +208,7 @@ function handleIndexDrop(event, sampleId, runId, dropZoneType) {
     // Get context from drop zone data attribute (for simplified wizard views)
     const context = dropZone.dataset ? (dropZone.dataset.context || '') : '';
 
-    // Get existing_ids from sample-table data attribute (for filtering in add_step2)
+    // Get existing_ids from sample-table data attribute
     const sampleTable = document.getElementById('sample-table');
     const existingIds = sampleTable ? (sampleTable.dataset.existingIds || '') : '';
 
@@ -1325,8 +1325,9 @@ function unsentRowSaves() {
 }
 
 // In #row-setting-notes, which no other message replaces; a note goes once
-// its box saves, or with the page.
-function noteRowSettingProblem(box, message) {
+// its box saves, or with the page. ``toast`` false: the request's own
+// answer has already shown the message in the banner and a toast.
+function noteRowSettingProblem(box, message, toast = true) {
     const notes = document.getElementById('row-setting-notes');
     if (notes) {
         const div = document.createElement('div');
@@ -1335,7 +1336,7 @@ function noteRowSettingProblem(box, message) {
         div.textContent = message;
         notes.appendChild(div);
     }
-    showErrorToast(message);
+    if (toast) showErrorToast(message);
 }
 
 function clearRowSettingNotes(box) {
@@ -1560,6 +1561,15 @@ document.body.addEventListener('htmx:beforeSend', function(event) {
         rowSettingSaves.delete(xhr);
         if (xhr.status < 200 || xhr.status >= 300) {
             rowSavesNotStored.set(box.id, rowSettingName(box));
+            // The banner said so, but the next refusal of anything replaces
+            // it, and the box keeps showing a value the run does not hold:
+            // the box's own note stays until it saves (review 2026-10-28,
+            // editing-browser).
+            if (xhr.status >= 400 && box.isConnected) {
+                clearRowSettingNotes(box);
+                noteRowSettingProblem(box, `${rowSettingName(box)}: ${quotedSetting(sent)} `
+                    + `was not saved: ${htmxErrorMessage(xhr)}`, false);
+            }
         }
         sendWhatWaitsForRowSaves();
     });

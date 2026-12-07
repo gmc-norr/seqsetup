@@ -39,17 +39,32 @@ router = APIRouter(
 )
 
 
+
+def _not_negative(value: object) -> object:
+    """Refuse a negative number of days: clamped, it became 0, a token that
+    never expires."""
+    try:
+        if int(value) < 0:
+            raise ValueError("expiry_days may not be negative")
+    except (TypeError, ValueError) as e:
+        if "negative" in str(e):
+            raise
+    return value
+
 class CreateTokenForm(BaseModel):
     """Create-API-token form.
 
     name: CLAMP — strip + truncate to 256. min_length=1 rejects empty
         submissions (the HTML form has `required` which blocks the
         common case; scripted empties get a 422 minimal-error page).
-    expiry_days: CLAMP to [0, 730]. 0 = never expires (discouraged).
+    expiry_days: CLAMP to [0, 730]; a negative number is REFUSED (422), not
+        clamped to 0, which means never expires (review 2026-10-28, api).
+        0 = never expires (discouraged).
         Default 90.
     """
     name: Annotated[str, BeforeValidator(strip_and_truncate(256)), Field(min_length=1)]
-    expiry_days: Annotated[int, BeforeValidator(clamp(0, _MAX_EXPIRY_DAYS))] = _DEFAULT_EXPIRY_DAYS
+    expiry_days: Annotated[int, BeforeValidator(clamp(0, _MAX_EXPIRY_DAYS)),
+                           BeforeValidator(_not_negative)] = _DEFAULT_EXPIRY_DAYS
 
 
 @router.get("/admin/api-tokens", response_class=HTMLResponse)
@@ -132,15 +147,18 @@ def revoke_api_token(
     """
     repo = ctx.api_token_repo
     token = repo.get_by_id(token_id)
-    token_name = token.name if token else "Unknown"
-    repo.delete(token_id)
-
-    audit(
-        "api_token.revoked",
-        actor=get_username(request),
-        target=token_id,
-        token_name=token_name,
-    )
+    # A second Revoke (two admins, or a page loaded before) said "Token
+    # 'Unknown' revoked" and audited a revoke of nothing (review 2026-10-28).
+    if token is not None and repo.delete(token_id):
+        message = f"Token '{token.name}' revoked"
+        audit(
+            "api_token.revoked",
+            actor=get_username(request),
+            target=token_id,
+            token_name=token.name,
+        )
+    else:
+        message = "That token was already revoked; nothing was changed."
 
     return render(
         request,
@@ -148,7 +166,7 @@ def revoke_api_token(
         {
             "tokens": repo.list_all(),
             "new_token": "",
-            "message": f"Token '{token_name}' revoked",
+            "message": message,
             "now": utcnow(),
         },
         block_name="api_tokens_page",

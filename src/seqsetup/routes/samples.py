@@ -8,7 +8,7 @@ import hashlib
 import json
 import logging
 from dataclasses import dataclass
-from typing import Annotated, Optional
+from typing import Annotated, Any, Optional
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from starlette.datastructures import FormData
@@ -48,8 +48,9 @@ from ..services.sample_api import name_list
 from ..services.sample_parser import parse_pasted_samples, read_pasted_samples
 from ..services.versioned_tests import offered_tests
 from ..templating import render, templates
-from .dependencies import (get_ctx, get_editable_run, get_editable_run_to_read, saving_run,
-                           submitted_form, submitted_form_with_parts_up_to)
+from .dependencies import (get_ctx, get_editable_run, get_editable_run_after,
+                           get_editable_run_to_read, saving_run, submitted_form,
+                           submitted_form_with_parts_up_to)
 from .utils import (
     MAX_KIT_ID_LEN,
     UploadTooLargeError,
@@ -401,6 +402,12 @@ def _read_paste_input(
     field up to the size that route allows (``_ADD_FORM``,
     ``_preview_form``).
     """
+    # A text field sent as a file (only a hand-made request does) reached the
+    # str methods below as a bare 500 (review 2026-10-28, ingest).
+    if any(not isinstance(value, str)
+           for name in ("paste_data", "default_test_id", "default_test_version", "lanes")
+           for value in form.getlist(name)):
+        return None, "A text field was sent as a file. Nothing was read."
     file_name = ""
     sample_file = form.get("sample_file")
     if sample_file and hasattr(sample_file, "read") and sample_file.filename:
@@ -708,6 +715,12 @@ def _find_index(ctx: AppContext, idx_type: str, idx_id: str, kit_id: str, kit_fi
         found = kit.get_index_pair_by_id(idx_id) if idx_type == "pair" else kit.get_index_by_id(idx_id)
     if found is None:
         return None, None, Response(f"{what} not found", status_code=404)
+    # get_index_by_id searches the i7 and i5 lists alike: an id of the other
+    # kind is refused here, not left to the model's bare 500 (review
+    # 2026-10-28, editing-server).
+    if idx_type in ("i7", "i5") and found.index_type.value != idx_type:
+        return None, None, Response(
+            f"{found.name} is an {found.index_type.value}, not an {idx_type}.", status_code=400)
     return found, kits[0], None
 
 
@@ -1182,44 +1195,87 @@ def preview_worklist(
 # ---------------------------------------------------------------------------
 
 
-@router.post("/runs/{run_id}/samples/fetch-worklist", response_class=HTMLResponse)
-def import_worklist_samples(
+@dataclass
+class _AskedWorklist:
+    """What the import has before its turn: its refusal, or the worksheet's
+    rows as the LIMS gave them and the lanes and plan the request sent."""
+    refusal: Optional[Response] = None
+    worklist_id: str = ""
+    lanes: Optional[list] = None
+    api_config: Any = None
+    rows: Any = None
+    plan: str = ""
+
+
+def _asked_worklist(
     request: Request,
-    run: SequencingRun = Depends(get_editable_run),
+    run: SequencingRun = Depends(get_editable_run_to_read),
     ctx: AppContext = Depends(get_ctx),
     worklist_id: Annotated[str, Form()] = "",
-    plan: Annotated[str, Form()] = "",
     lanes: Annotated[Optional[list[str]], Form()] = None,
-    context: str = "",
-) -> Response:
-    """POST /runs/{run_id}/samples/fetch-worklist — import samples from a worklist.
-
-    The preview's Import button posts the worksheet and the preview's plan
-    signature in the form body. The import fetches the worksheet again and
-    saves only when its plan is the one the preview showed (outside review
-    of 7f858e0, finding 2). A refusal goes to the error banner and leaves the
-    samples section as it was (spec 2026-10-10 later list slice 2, §2)."""
-    run_id = run.id
-
+    plan: Annotated[str, Form()] = "",
+) -> _AskedWorklist:
+    """The import's slow step, a dep that ``get_editable_run_after`` runs
+    before the run's turn is taken: the LIMS is asked holding no turn, so the
+    person's own saves do not wait on it (review 2026-10-28, concurrency; the
+    user's choice of 2026-11-18). It saves nothing, and ``run`` here is the
+    run before the turn: the import checks again on the run it gets in it.
+    It takes the plan too, so a malformed form is refused (422) before the
+    LIMS is asked, not after (outside review of 1ce4689, finding 3)."""
+    def refused(text: str) -> _AskedWorklist:
+        return _AskedWorklist(refusal=_banner_only(request, [{"text": text, "kind": "error"}]))
 
     if not worklist_id:
-        return _banner_only(request, [{"text": "No worklist selected.", "kind": "error"}])
+        return refused("No worklist selected.")
 
-    # The preview's lanes, sent back by its Import button; they are part of
-    # the plan compared below.
+    # A selection already wrong is refused before the LIMS is asked.
     picked_lanes, why_not = _picked_lanes(lanes, run)
     if picked_lanes is None:
-        return _banner_only(request, [{"text": why_not, "kind": "error"}])
+        return refused(why_not)
 
     from ..services.sample_api import fetch_worklist_samples
 
     api_config = ctx.sample_api_config
     if not api_config.enabled or not api_config.base_url:
-        return _banner_only(request, [{"text": "Sample API is not enabled or base URL is not configured.", "kind": "error"}])
+        return refused("Sample API is not enabled or base URL is not configured.")
 
     success, message, raw_data = fetch_worklist_samples(api_config, worklist_id)
     if not success:
-        return _banner_only(request, [{"text": f"Failed to fetch worklist samples: {message}", "kind": "error"}])
+        return refused(f"Failed to fetch worklist samples: {message}")
+    return _AskedWorklist(worklist_id=worklist_id, lanes=lanes, api_config=api_config,
+                          rows=raw_data, plan=plan)
+
+
+@router.post("/runs/{run_id}/samples/fetch-worklist", response_class=HTMLResponse)
+def import_worklist_samples(
+    request: Request,
+    run_and_asked: tuple = Depends(get_editable_run_after(_asked_worklist)),
+    ctx: AppContext = Depends(get_ctx),
+    context: str = "",
+) -> Response:
+    """POST /runs/{run_id}/samples/fetch-worklist — import samples from a worklist.
+
+    The preview's Import button posts the worksheet and the preview's plan
+    signature in the form body. The import fetches the worksheet again
+    (``_asked_worklist``, before its turn) and saves only when its plan is
+    the one the preview showed (outside review of 7f858e0, finding 2). A
+    refusal goes to the error banner and leaves the samples section as it
+    was (spec 2026-10-10 later list slice 2, §2)."""
+    run, asked = run_and_asked
+    if asked.refusal is not None:
+        return asked.refusal
+    run_id = run.id
+    worklist_id, api_config, raw_data = asked.worklist_id, asked.api_config, asked.rows
+    plan = asked.plan
+
+    # The preview's lanes, sent back by its Import button; they are part of
+    # the plan compared below. Checked against the run as it is in the turn:
+    # a flowcell picked in another tab while the LIMS was asked may have
+    # fewer lanes, and the lanes checked before that were saved (outside
+    # review of 8d8afb8, finding 1).
+    picked_lanes, why_not = _picked_lanes(asked.lanes, run)
+    if picked_lanes is None:
+        return _banner_only(request, [{"text": why_not, "kind": "error"}])
 
     try:
         new_samples, skipped_duplicates = _plan_worklist_import(
@@ -2080,6 +2136,10 @@ def clear_index(
     # is refused instead of cleared (F8). Before the half-of-a-pair refusal:
     # a page that showed two single indexes where the other tab has since put
     # a pair is out of date, which is the more useful thing to be told.
+    # The row's buttons send i7, i5 or nothing (both); any other kind fell to
+    # the clear-both branch and removed an index it did not name.
+    if index_type not in ("", "i7", "i5"):
+        return Response(f"Invalid index type: {index_type}", status_code=400)
     shown = _shown_indexes(form.get("target_indexes", ""), 1)
     if shown is None:
         return Response(STALE_PAGE_CLEAR, status_code=400)

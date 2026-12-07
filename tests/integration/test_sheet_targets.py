@@ -12,7 +12,7 @@ import pytest
 from seqsetup.models.sample import Sample
 from seqsetup.models.sequencing_run import InstrumentPlatform, RunCycles, RunStatus, SequencingRun
 
-from .conftest import mark_ready, nothing_stored, stored_export, seed_profiles
+from .conftest import run_version, mark_ready, nothing_stored, stored_export, seed_profiles
 from .test_group_a3 import profiles  # noqa: F401 (fixture)
 from .test_group_1c import _pair
 from .test_served_runs import _full, _run, _section, _token
@@ -123,7 +123,8 @@ class TestTheTargetsFollowTheFiles:
     def test_archiving_keeps_them(self, logged_in_client, fresh_app):
         _app, ctx, _db = fresh_app
         ready = _ready(logged_in_client, ctx, "to-archive", InstrumentPlatform.NOVASEQ_X, "10B", "")
-        assert logged_in_client.post("/runs/to-archive/status/archived", headers=ORIGIN).status_code == 200
+        assert logged_in_client.post("/runs/to-archive/status/archived",
+                                     data={"run_version": run_version(ctx, "to-archive")}, headers=ORIGIN).status_code == 200
         archived = ctx.run_repo.get_by_id("to-archive")
         assert archived.status == RunStatus.ARCHIVED
         assert archived.sheet_targets == ready.sheet_targets != {}

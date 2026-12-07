@@ -66,7 +66,11 @@ List finalized sequencing runs as minimal summaries.
 :``limit``: Query parameter. Page size, 1–200. Defaults to 50.
    Out-of-range values return HTTP 422.
 :``offset``: Query parameter. Zero-based offset into the result set.
-   Defaults to 0.
+   Defaults to 0; at most 2\ :sup:`63` - 1, the largest number MongoDB
+   stores, else HTTP 422. The list is newest change first, and a run that
+   changes status between two requests leaves the list or moves in it, so
+   the pages after it shift: a client paging through should read the list
+   again from offset 0 when ``total`` changes.
 
 ====== ============================================================
 Status Meaning

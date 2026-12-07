@@ -384,10 +384,12 @@ Before deploying to production:
    ``SEQSETUP_LDAP_BIND_PASSWORD``. Neither is used any more; the app logs a
    warning at start when it finds one.
 
-5. **Enable LDAP SSL certificate verification**
+5. **Trust your directory's certificate**
 
-   In the LDAP settings, enable "Verify SSL Certificate" to prevent
-   man-in-the-middle attacks.
+   SeqSetup always checks the LDAP server's certificate, which prevents
+   man-in-the-middle attacks. If it comes from your organisation's own
+   certificate authority, add that authority to the trusted certificates of
+   the host or container SeqSetup runs in.
 
 6. **Use a reverse proxy**
 

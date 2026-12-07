@@ -12,7 +12,9 @@ Clinical-safety contract (codified per Section 7 of the design spec):
   and that the request's user holds its edit lock.
   ``get_editable_run_to_read`` makes the same checks without a turn, for a
   route that saves nothing; ``wait_for_run_turn`` lets Mark Ready wait for
-  the saves in line without holding a turn itself. ``get_draft_run`` skips the lock
+  the saves in line without holding a turn itself; ``get_editable_run_after``
+  builds the dep of a route that must first wait on the LIMS, holding
+  none. ``get_draft_run`` skips the lock
   check: it is only for the four ``/edit-lock`` routes that take, give
   back or keep the lock (tests/integration/test_edit_lock.py lists every
   run-changing route that does not use ``get_editable_run``). Mutation
@@ -128,6 +130,54 @@ def get_editable_run_to_read(
     return run
 
 
+def get_editable_run_after(slow_step: Callable) -> Callable:
+    """Build the FastAPI dep of a route that must wait on something slow --
+    the LIMS -- before it saves. ``slow_step`` is a dep of its own that takes
+    ``get_editable_run_to_read``: it runs first, on a worker, holding no
+    turn. When it has returned, and so given its worker back, the run's turn
+    is taken on the event loop, as ``hold_run_turn`` takes it, and held until
+    the route function returns; then the run is loaded and checked as
+    ``get_editable_run`` does. The route gets ``(the run, what slow_step
+    returned)`` and must check against that run, not the one the slow step
+    saw.
+
+    The worksheet import asked the LIMS inside its turn, so the person's own
+    saves waited, and were refused after ``TURN_WAIT_SECONDS`` (review
+    2026-10-28, concurrency). It then took the turn from its worker thread
+    after the LIMS answer: with every worker busy a save that held the turn
+    waited for a worker while the import held one and waited for the turn,
+    until the import's wait ran out (outside review of 8d8afb8, finding 2).
+    Here nothing waits for a turn while it holds a worker -- the order every
+    other edit keeps.
+
+    A slow step whose answer has a ``refusal`` that is not None will save
+    nothing, so it takes no turn: a LIMS error waited behind a running save
+    and was lost to the generic "still being saved" 409 (outside review of
+    1ce4689, finding 1)."""
+
+    async def turn_after(run_id: str, found=Depends(slow_step)) -> AsyncIterator:
+        if getattr(found, "refusal", None) is not None:
+            yield found
+            return
+        try:
+            async with run_turns.turn(run_id):
+                yield found
+        except run_turns.TurnNotGiven as refused:
+            raise ConflictError(str(refused)) from None
+
+    def editable_run_after(
+        run_id: str,
+        request: Request,
+        ctx: AppContext = Depends(get_ctx),
+        found=Depends(turn_after, scope="function"),
+    ) -> tuple:
+        run = _load_and_check_editable(run_id, ctx.run_repo)
+        require_edit_lock(run, ctx, request)
+        return run, found
+
+    return editable_run_after
+
+
 async def wait_for_run_turn(run_id: str) -> None:
     """FastAPI dep: wait until the saves already in line for the run are
     done, without holding a turn after them -- for Mark Ready, which then
@@ -165,7 +215,8 @@ def get_archivable_run(
     run_id: str,
     ctx: AppContext = Depends(get_ctx),
 ) -> SequencingRun:
-    """Load a run for archive/delete; raise 404 if missing.
+    """Load a run whatever its status; raise 404 if missing. Used by
+    archive and delete, and by Mark Ready, Duplicate and Save as template.
 
     Unlike `get_editable_run` (which requires DRAFT), this dep does NOT
     check status — archive is valid from READY, and delete from an empty

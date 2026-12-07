@@ -20,7 +20,7 @@ from ..services import edit_locks
 from ..services.audit_log import audit
 from ..templating import render
 from .dependencies import get_archivable_run, get_ctx, saving_run, submitted_form
-from .utils import check_status_transition, get_username, sanitize_string
+from .utils import archive_version_refusal, check_status_transition, get_username, sanitize_string
 from ..utils.clock import utcnow
 
 
@@ -112,6 +112,8 @@ def archive_run(
         return Response("Run is already archived", status_code=403)
     if err := check_status_transition(run.status, RunStatus.ARCHIVED):
         return err
+    if refusal := archive_version_refusal(form.get("run_version"), run):
+        return refusal
 
     previous_status = run.status.value
     previous_tab = "ready" if run.status == RunStatus.READY else "draft"

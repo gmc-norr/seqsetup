@@ -7,6 +7,10 @@ exports, and configuration changes. Changes to a run's own setup -- its
 name, instrument, flowcell, cycles -- are not here; they are in that run's
 :doc:`/user-guide/change-history`.
 
+An unexpected error -- the database not answering, a request breaking off
+-- may stop an action before its event is written. Such an error is
+answered ``Internal Server Error`` (500), and the container log names it.
+
 Events are kept in the database for good. Nothing in SeqSetup can change or
 delete one -- restarting the application does not clear them, and neither
 does **Clear Logs** on the :doc:`logs` page. (Someone with direct access to
@@ -57,8 +61,9 @@ The event name says what happened. The main groups are:
   name it was given in ``target_user`` the same way as a refused sign-in:
   as typed only when it names an account SeqSetup knows, else
   ``(unknown name)`` and a few hex characters.
-- **Runs and samples** -- ``run.status.changed`` (Mark Ready, back to
-  Draft), ``run.status.denied``, ``run.archived``, ``run.deleted``,
+- **Runs and samples** -- ``run.created`` (New Run), ``run.status.changed``
+  (Mark Ready, back to Draft), ``run.status.denied``, ``run.archived``
+  (either Archive button), ``run.deleted``,
   ``run.delete.failed``, ``run.delete.copy_unconfirmed``, ``run.cloned``,
   ``run.created_from_template``, ``run.edit.started`` (Edit run;
   ``from_user`` names whose editing it took over when that person had
@@ -69,7 +74,19 @@ The event name says what happened. The main groups are:
   ``config_sync_unfinished`` (a config sync had not finished writing; see
   :ref:`config-sync`) or ``settings_changed_during_export`` (a sync, a kit,
   an instrument switch, or another run's Mark Ready refused for changed
-  profiles, came while Mark Ready ran),
+  profiles, came while Mark Ready ran), ``run_deleted_during_export`` (the
+  run was deleted while Mark Ready wrote the exports) or
+  ``run_changed_before_save`` (another change to the run was saved just
+  before Mark Ready's own save; the run stays a Draft) or
+  ``run.status.failed`` with outcome ``unknown`` and reason
+  ``failed_after_export_files_written`` (an error, not a refusal, between
+  writing the export files and saving the run: the answer is a server
+  error, and the run may or may not be Ready -- an error at the save can
+  come after the database applied it, so look at the run's own status) --
+  a refusal or error that
+  comes after export files were written lists their record ids in
+  ``export_files``; when that row itself cannot be saved, because the
+  database is what failed, the container log still names them,
   every ``sample.`` change (added, edited,
   deleted, index assigned or cleared, and the bulk actions), and
   ``template.`` changes. ``run.deleted`` says whether a copy was kept
@@ -78,12 +95,17 @@ The event name says what happened. The main groups are:
   ``run_changed``. See :doc:`deleted-runs`. A Mark Ready's
   ``run.status.changed`` holds ``test_versions``: each test, the version
   text asked, and the exact version and file the Sample Sheet was written
-  with -- kept here after back to Draft clears them from the run.
+  with -- kept here after back to Draft clears them from the run -- and
+  ``exports``: each file it made Ready (``samplesheet_v2`` and the rest),
+  by its record ``id`` and ``sha256``, so the files a run served stay named
+  after back to Draft clears its list of them.
 - **Exports and the API** -- ``export.downloaded``, ``export.viewed`` (a
   run's page under **API Exports**), ``api.run.read``,
   ``api.runs.listed``.
 - **Configuration** -- ``config_sync.`` (manual and scheduled syncs),
-  ``instrument.toggled``, ``index_kit.upload``, ``index_kit.deleted``,
+  ``instrument.toggled``, ``index_kit.upload`` (outcome ``unknown`` with
+  reason ``kit_save_unconfirmed`` when the kit's save failed: it may or may
+  not be in the kit list; see :doc:`index-kits`), ``index_kit.deleted``,
   ``lims_config.updated``, ``lims.url_blocked``, ``logs.cleared``.
 
 Secrets are never stored: a password or token inside a web address is
@@ -160,8 +182,11 @@ carries nothing has no ``refused_earlier``.
    process); and when **SeqSetup is restarted** (or stops) while refusals
    are still being counted. The rows already written are never changed, so
    they read low by however many requests had not yet been carried, with
-   nothing on the row to say so. The server log on the :doc:`logs` page,
-   and your reverse proxy's own access log, still show every request.
+   nothing on the row to say so. The web server's access lines in the
+   container log (``docker compose logs app``, see :doc:`logs`), and your
+   reverse proxy's own access log, still show every request; the
+   :doc:`logs` page does not list each one, so a flood cannot push its
+   other lines out.
 
 .. note::
    If the database cannot be reached when something happens, the action

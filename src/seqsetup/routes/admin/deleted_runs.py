@@ -10,6 +10,8 @@ the live runs collection. Nothing here changes a copy or a run.
 Admin-only via router-level require_admin_dep.
 """
 
+import json
+import logging
 from datetime import datetime
 from typing import Optional
 
@@ -26,6 +28,8 @@ from ..utils import sanitize_string
 from ...utils.clock import local_time
 
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(
     tags=["admin-deleted-runs"],
     dependencies=[Depends(require_admin_dep)],
@@ -40,6 +44,21 @@ def _minute(iso: Optional[str]) -> str:
     """'2026-09-28T12:05:31.123' (stored, UTC) -> '2026-09-28 14:05 CEST' in
     the display zone."""
     return local_time(datetime.fromisoformat(iso)) if iso else ""
+
+
+def _readable_run(copy: DeletedRun) -> Optional[SequencingRun]:
+    """The kept run, or None when this version's models cannot read it (an
+    instrument a later release no longer knows): its page and history then
+    answered 500, though the copy is the record of a run that is gone
+    (review 2026-10-28, ui-pages). Whatever the error: a null among the
+    samples raised one that was not in the list caught here, and the two
+    pages answered 500 again (outside review of 8d8afb8, finding 8). The
+    page shows the stored record as it was kept instead, and changes
+    nothing."""
+    try:
+        return SequencingRun.from_dict(copy.run)
+    except Exception:
+        return None
 
 
 def _find(ctx: AppContext, copy_id: str) -> Optional[tuple[DeletedRun, dict]]:
@@ -67,12 +86,36 @@ def deleted_run_page(copy_id: str, request: Request, ctx: AppContext = Depends(g
     if found is None:
         return Response(_NOT_FOUND, status_code=404)
     copy, row = found
-    return render(request, "admin/deleted_run.html", {
+    shown = {
         "copy": copy,
-        "run": SequencingRun.from_dict(copy.run),
         "shown_state": row["shown_state"],
         "shown_deleted_by": row["shown_deleted_by"],
         "deleted_when": _minute(row.get("finished_at") or row["started_at"]),
+    }
+    run = _readable_run(copy)
+    if run is not None:
+        # A kept run the models read may still hold a value the page cannot
+        # write -- a created time stored as a number -- and the page answered
+        # 500 (outside review of 1ce4689, finding 5). Whatever stops the page
+        # drawing the run, the copy opens on the stored record instead, and
+        # says the page could not draw it: it cannot tell a stored value
+        # from a fault of its own (outside review of 5e657ee, finding 4).
+        try:
+            return render(request, "admin/deleted_run.html",
+                          {**shown, "run": run, "stored_record": None})
+        except Exception:
+            logger.warning("Deleted run copy %s: the kept run could not be drawn; "
+                           "its page shows the stored record", copy.copy_id, exc_info=True)
+            return render(request, "admin/deleted_run.html", {
+                **shown,
+                "run": None,
+                "draw_failed": True,
+                "stored_record": json.dumps(copy.run, indent=2, default=str),
+            })
+    return render(request, "admin/deleted_run.html", {
+        **shown,
+        "run": None,
+        "stored_record": json.dumps(copy.run, indent=2, default=str),
     })
 
 
@@ -106,7 +149,9 @@ def deleted_run_history(
     if has_more and entries:
         next_ts, next_id = entries[-1].cursor()
     return render(request, "runs/_history_list.html", {
-        "run": SequencingRun.from_dict(copy.run),
+        # history_url below is the only link the list draws, so a copy this
+        # version cannot read needs no run here.
+        "run": _readable_run(copy),
         "entries": entries,
         "next_ts": next_ts,
         "next_id": next_id,

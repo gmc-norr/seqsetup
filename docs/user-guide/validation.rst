@@ -154,8 +154,9 @@ is one of these:
 - **A hidden character in a sample's name, project or description, or in
   the run's name or description** -- a tab, a NUL or another invisible
   control character, or an invisible formatting character such as a
-  zero-width space, a byte-order mark or a direction mark, often carried in
-  by pasted text. *"Sample 'ID' has a hidden character in its project:
+  zero-width space, a byte-order mark or a direction mark, or another
+  character that draws nothing (a variation selector, a Hangul filler or the
+  Braille blank), often carried in by pasted text. *"Sample 'ID' has a hidden character in its project:
   U+200B. Hidden characters can break the Sample Sheet. Remove it before
   marking the run ready. If you cannot see it, delete the text and type it
   again."* The message names each field and each character by its code.
@@ -267,6 +268,9 @@ names the channels and bases for the run's own instrument.
    first two index cycles. That check's errors are listed on the **Issues**
    tab alongside collisions, not on the Color Balance tab, because it is
    about one sample's own index, not the mix of indexes sharing a lane.
+   On an instrument that reads the i5 as its reverse complement, the error
+   names the i5 as stored and as read -- *"i5 index (AGTCAACC, read as
+   GGTTGACT)"* -- since only the second starts with the dark bases.
    The **Dark Cycles** tab is where that detail lives: every indexed
    sample's own i7 and i5 index, with each dark base highlighted and a
    per-index status, whether or not it triggered an error.

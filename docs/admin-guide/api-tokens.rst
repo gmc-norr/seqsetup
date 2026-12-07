@@ -13,7 +13,7 @@ Fill in the **Create New Token** form:
   (for example, which integration it belongs to).
 - **Expires in (days)** -- default 90, maximum 730 (about two years). Set 0
   for a token that never expires -- discouraged, since a leaked token then
-  has indefinite access.
+  has indefinite access. A negative number is refused, not read as 0.
 
 Select **Create Token**.
 

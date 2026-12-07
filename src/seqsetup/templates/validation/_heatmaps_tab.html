@@ -44,14 +44,18 @@
     </div>
     <div class="heatmap-legend">
         <span class="legend-label">Distance: </span>
-        <span class="legend-item dist-0">0 ⚠<span class="sr-only"> collision risk</span></span>
-        <span class="legend-item dist-1">1 ⚠<span class="sr-only"> collision risk</span></span>
-        <span class="legend-item dist-2">2 ⚠<span class="sr-only"> collision risk</span></span>
+        {# No fixed collision line: which distances collide depends on the
+           mismatch numbers, and on the i7+i5 view no one line is right
+           (review 2026-10-28, ui-pages). #}
+        <span class="legend-item dist-0">0</span>
+        <span class="legend-item dist-1">1</span>
+        <span class="legend-item dist-2">2</span>
         <span class="legend-item dist-3">3</span>
         <span class="legend-item dist-4">4</span>
         <span class="legend-item dist-5">5</span>
         <span class="legend-item dist-6">6</span>
         <span class="legend-item dist-7">7+</span>
+        <span class="legend-label">The Issues tab lists every collision, using the run's mismatch numbers.</span>
     </div>
     {% endif %}
 </div>

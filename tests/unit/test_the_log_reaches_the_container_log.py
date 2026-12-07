@@ -8,8 +8,9 @@ now *has* one, Python's last-resort stderr was never used for a seqsetup
 record: every line -- the export files a Mark Ready wrote, an audit event the
 database refused, the reason a sign-in was refused 403 -- lived only in a
 2,000-entry buffer that a restart empties, and `docker compose logs app`
-showed none of it, although CLAUDE.md says of the two ConflictError paths
-that "the log line is the record" (review OPSDOCS-1).
+showed none of it, although CLAUDE.md said of the two ConflictError paths,
+which then wrote no audit row, that "the log line is the record" (review
+OPSDOCS-1).
 
 And the one stream that did reach the container log, uvicorn's, carried no
 scrubbing filter, so an unhandled error's traceback printed a

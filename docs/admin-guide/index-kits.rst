@@ -66,8 +66,9 @@ Before a kit is saved, SeqSetup checks, in order:
    is. In any mode, a name given twice in one list of a YAML or TSV file is
    refused, naming it: only the second entry was kept, so the first index
    vanished and its name carried the other's sequence. A name that begins or
-   ends with a space, or holds a hidden character such as a zero-width space,
-   is refused, naming the place and the character: a CSV once took ``D701``
+   ends with a space, or holds a hidden character such as a zero-width space
+   or another character that draws nothing (a variation selector, a Hangul
+   filler, the Braille blank), is refused, naming the place and the character: a CSV once took ``D701``
    and ``D701 `` as two pairs, and the index panel drew two chips both
    reading D701 with different sequences. The same holds for the kit's own
    name and version, typed in the form or read from the file. In Illumina's
@@ -200,20 +201,39 @@ Before a kit is saved, SeqSetup checks, in order:
 
 .. warning::
    A duplicate pair *sequence* under a different name -- two indexes that
-   are physically indistinguishable at demultiplexing time -- is detected
-   internally but is **not shown anywhere**: it neither blocks the upload
-   nor appears on any page after it. The kit saves normally. If you
-   suspect a kit has this problem, check for it yourself by comparing
-   sequences in the downloaded YAML (**Download YAML**, below).
+   are physically indistinguishable at demultiplexing time -- does not
+   block the upload: the kit saves. The upload then opens the kit's own
+   page instead of the list, and that page lists the warning above the
+   kit's details every time it is opened.
 
-Only the **content type** check (2) and a file that fails to **parse** (3)
-are recorded on the :doc:`audit-trail` on rejection, alongside a
-**successful** upload. A refusal by the rules below is recorded too, under
-the reason it was refused for (``kit_file_problems``, ``repeated_names``,
-``columns_not_read``, ``kit_names_nothing``, ``kit_mode_differs``, or
-``form_box_refused`` for a value typed in the form). The **size** cap (1),
-**field validation** (4), and a **name + version clash** (5) reject the
-upload without an audit trail entry -- nothing is recorded for those three.
+Every upload SeqSetup checks is recorded on the :doc:`audit-trail`, saved
+or refused. A refusal is recorded under the reason it was refused for:
+``no_file`` (a file with no file name),
+``file_too_large`` (1), ``binary_content`` (2), ``kit_checks_failed`` (4),
+``kit_exists`` (5), ``kit_file_problems``, ``repeated_names``,
+``columns_not_read``, ``kit_names_nothing`` or ``kit_mode_differs`` for
+the rules below, or ``form_box_refused`` for a value typed in the form; a
+file that fails to **parse** (3) is recorded with no reason.
+
+A request refused before those checks is **not recorded** as an upload,
+whatever it carried; nothing of it is read or stored:
+
+* One that does not fit the form -- no file at all, text where the file
+  should be, or a file where one of the form's boxes should be -- is
+  answered ``Validation error`` (422). Only a program sends one: the page
+  does not send the form until a file is chosen, and sends every box as
+  text.
+* One of more than 2 MB in all is answered ``Content Too Large`` (413), as
+  on every page, before its file is looked at. A file over the 1 MB cap in
+  a request under that is recorded as ``file_too_large``.
+
+An upload stopped by an unexpected error -- the upload breaking off while
+its file is read, or the database not answering -- is not recorded either.
+It is answered ``Internal Server Error`` (500), and the container log names
+the error. One exception: an error at the kit's own save is recorded with
+outcome ``unknown`` and reason ``kit_save_unconfirmed``, because the
+database may have saved the kit before the error. Look in the kit list to
+see whether it is there.
 
 .. note::
    A rejected upload never partially saves. Nothing is added to the kit
@@ -326,6 +346,13 @@ runs. **Neither is ever invented.**
 * The two **CSV** shapes carry no name and no version at all, so a CSV upload
   needs both boxes filled in. Before, the kit took the upload's filename
   without its ending and the version ``1.0``.
+* A version is **stored as it is written**: ``2`` stays ``2``. Before, an
+  uploaded SeqSetup YAML or CSV stored ``2`` as ``2.0`` while a sync, and the
+  **Kit version** box, kept ``2`` -- one file became two kits. A kit uploaded
+  before that change keeps the version it was stored with (``2.0``), and a
+  name and version are compared as they are written, so uploading the same
+  file again stores a second kit, ``2``, beside it. Delete the older kit
+  first if only one is wanted.
 * The form's boxes follow the same rules as the file's keys and are
   **refused, never cut**, each named in the refusal: **Kit name**, **Kit
   version**, **Kit description**, **Comments**, **Adapter Read 1**, **Adapter Read 2**, **Default Index1 Override**, **Default Index2 Override**,
@@ -403,7 +430,10 @@ older browsers.
 Deleting a kit
 -----------------
 
-Select **Delete**, on the list or the detail page, and confirm.
+Select **Delete**, on the list or the detail page, and confirm. An
+administrator may delete any kit; anyone else only a kit they uploaded. A kit
+the configuration sync brought in belongs to no user, so only an
+administrator may delete it.
 
 .. warning::
    Deleting a kit is immediate and permanent, and **SeqSetup does not check

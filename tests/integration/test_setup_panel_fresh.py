@@ -20,7 +20,7 @@ from seqsetup.models.sample import Sample
 from seqsetup.models.sequencing_run import (InstrumentPlatform, RunCycles, RunStatus,
                                             SequencingRun)
 
-from .conftest import hold_edit_lock
+from .conftest import run_version, hold_edit_lock
 
 ORIGIN = {"Origin": "http://testserver"}
 HTMX = {"Origin": "http://testserver", "HX-Request": "true"}
@@ -109,7 +109,7 @@ class TestTheSetupPanelFollowsTheStatus:
         _app, ctx, _db = fresh_app
         _ready_run(ctx, status=RunStatus.READY)
 
-        answer = logged_in_client.post("/runs/r/status/archived", headers=HTMX)
+        answer = logged_in_client.post("/runs/r/status/archived", data={"run_version": run_version(ctx, "r")}, headers=HTMX)
 
         assert answer.status_code == 200, answer.text
         panel = _panel(answer.text)

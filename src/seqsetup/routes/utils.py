@@ -3,8 +3,9 @@
 Access-model note (audit L1)
 ----------------------------
 SeqSetup is intentionally single-tenant: any authenticated user with
-``standard`` role can view, edit, and (when archived) delete any run in the
-system. There is no per-resource owner field and no ACL check beyond the
+``standard`` role can view and edit any run in the system (one person edits
+a Draft at a time: the edit lock), and delete an empty Draft that was never
+Ready; only an admin can delete an archived run (routes/dashboard.py). There is no per-resource owner field and no ACL check beyond the
 auth gate. The ``admin`` role is the only authorization boundary, used for
 config changes (instruments, auth, LIMS, index kits) and user management.
 
@@ -67,6 +68,27 @@ def check_status_transition(current: RunStatus, target: RunStatus) -> Response |
             f"Invalid status transition: {current.value} → {target.value}",
             status_code=400,
         )
+    return None
+
+
+_ARCHIVE_NEEDS_THE_VERSION = (
+    "This Archive did not say which version of the run its page showed, so nothing "
+    "was archived. Reload the page and archive again.")
+_ARCHIVE_FROM_ANOTHER_VERSION = (
+    "The run changed since this page was loaded, so it was not archived: archiving "
+    "cannot be undone. Reload the page to see the run as it is, then archive it again.")
+
+
+def archive_version_refusal(sent, run) -> Response | None:
+    """The refusal for an Archive that does not carry the stored run's version
+    (``run_version``, the page's own): 400 when it carries none, 409 when it
+    carries another. Archive cannot be undone, and a page loaded before the run
+    went back to Draft, changed and was marked Ready again archived a version
+    its user never saw (review 2026-10-28, lifecycle)."""
+    if not isinstance(sent, str) or not sent:
+        return Response(_ARCHIVE_NEEDS_THE_VERSION, status_code=400)
+    if sent != run.updated_at.isoformat():
+        return Response(_ARCHIVE_FROM_ANOTHER_VERSION, status_code=409)
     return None
 
 

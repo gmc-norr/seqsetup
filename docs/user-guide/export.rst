@@ -383,7 +383,9 @@ A Ready run's status bar also offers **Archive**:
 Archiving cannot be undone, so the button asks first: *"Archive this run?
 An archived run cannot be changed and cannot be returned to Draft. To
 sequence it again you would have to build a new run."* Nothing happens
-until you accept.
+until you accept. Nor does anything happen if the run changed since the page
+was loaded -- sent back to Draft, changed and marked Ready again, say: the
+page says so, and you reload it to see the run you would archive.
 
 Archiving keeps the run's stored exports -- unlike Return to
 Draft, nothing is discarded, and every download from the previous section
